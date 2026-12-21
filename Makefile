@@ -48,7 +48,7 @@ infra-logs: ## Follow logs for local infrastructure containers
 
 backend: ## Run the FastAPI dev server (uv)
 	@test -d $(BACKEND_DIR) || { echo "error: $(BACKEND_DIR)/ not found (provided by the Phase 1 backend task)."; exit 1; }
-	cd $(BACKEND_DIR) && uv run fastapi dev app/main.py
+	cd $(BACKEND_DIR) && uv run uvicorn app.main:app --reload
 
 frontend: ## Run the Next.js dev server (pnpm)
 	@test -d $(FRONTEND_DIR) || { echo "error: $(FRONTEND_DIR)/ not found (provided by the Phase 1 frontend task)."; exit 1; }
