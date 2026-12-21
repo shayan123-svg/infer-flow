@@ -7,7 +7,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.health import router as health_router
 from app.core.config import Settings, get_settings
@@ -17,6 +16,7 @@ from app.core.redis import create_redis_client
 from app.database.session import create_db_engine, create_session_factory
 from app.middleware.body_limit import BodySizeLimitMiddleware
 from app.middleware.request_id import RequestIDMiddleware
+from app.middleware.trusted_host import NormalizedTrustedHostMiddleware
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -70,7 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
     application.add_middleware(
-        TrustedHostMiddleware,
+        NormalizedTrustedHostMiddleware,
         allowed_hosts=app_settings.effective_allowed_hosts(),
     )
     application.add_middleware(RequestIDMiddleware)
