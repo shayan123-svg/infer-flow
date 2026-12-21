@@ -1,0 +1,97 @@
+# InferFlow local infrastructure: PostgreSQL (with pgvector) + Redis.
+#
+# Scope: Phase 1 local development. Local Postgres + pgvector remains the default;
+# Supabase is optional in Phase 2 via DATABASE_URL.
+#
+# Security:
+# - Host ports bind to 127.0.0.1 only. Never change these to 0.0.0.0 for local use.
+# - The defaults below are local-development credentials, not real secrets.
+#   Override them with a local, uncommitted .env file (see inferflow-project-docs/.env.example).
+# - postgres/init.sql creates the pgvector extension once, on an empty data volume.
+#
+# Common commands (run from the repository root):
+#   docker compose up -d postgres redis   # start
+#   docker compose ps                     # check health
+#   docker compose stop                   # stop, keep data volumes
+#   docker compose down                   # remove containers/network, keep data volumes
+#   docker compose down -v                # DESTRUCTIVE: also deletes postgres_data and redis_data
+
+name: inferflow
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-inferflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-inferflow_local_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-inferflow}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    ports:
+      # Loopback-only: not reachable from the LAN.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - inferflow_local
+
+  redis:
+    image: redis:7.4.12-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-inferflow_local_dev_redis_password}
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${REDIS_PASSWORD:-inferflow_local_dev_redis_password}"
+    ports:
+      # Loopback-only: not reachable from the LAN.
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - inferflow_local
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  inferflow_local:
+    name: inferflow_local
+    driver: bridge
