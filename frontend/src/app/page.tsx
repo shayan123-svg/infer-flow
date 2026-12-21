@@ -12,13 +12,13 @@ export default function Home() {
   return (
     <div className="workspace">
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <aside className="sidebar" aria-label="Primary navigation">
+      <aside className="sidebar">
         <a className="brand" href="#main-content" aria-label="InferFlow dashboard home">
           <span className="brand-symbol" aria-hidden="true">i</span>
           <span>InferFlow</span>
         </a>
         <p className="nav-caption">Workspace</p>
-        <nav>
+        <nav aria-label="Primary navigation">
           <ul className="nav-list">
             <li><a className="nav-link active" href="#overview" aria-current="page"><span aria-hidden="true">◫</span>Overview</a></li>
             {futureSections.map(([title]) => <li key={title}><span className="nav-link disabled-link" aria-disabled="true"><span aria-hidden="true">◇</span>{title}<span className="soon-label">Soon</span></span></li>)}
@@ -27,7 +27,7 @@ export default function Home() {
         <div className="sidebar-foot"><span className="local-dot" />Local instance</div>
       </aside>
 
-      <main id="main-content" className="main-content">
+      <main id="main-content" className="main-content" tabIndex={-1}>
         <header className="topbar"><span>Workspace / Overview</span><span className="phase-tag">Phase 1 · foundation</span></header>
         <div className="page-content" id="overview">
           <section className="intro">

@@ -14,9 +14,10 @@ const apiBaseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:80
 function readDependencies(payload: unknown): DependencyStatus[] {
   if (!payload || typeof payload !== 'object') return [];
   const record = payload as Record<string, unknown>;
-  const candidate = record.dependencies ?? (record.detail && typeof record.detail === 'object'
-    ? (record.detail as Record<string, unknown>).dependencies
-    : undefined);
+  const nested = record.detail && typeof record.detail === 'object'
+    ? record.detail as Record<string, unknown>
+    : undefined;
+  const candidate = record.checks ?? record.dependencies ?? nested?.checks ?? nested?.dependencies;
   if (!candidate || typeof candidate !== 'object') return [];
   return Object.entries(candidate).map(([name, value]) => {
     if (typeof value === 'string') return { name, status: value };
