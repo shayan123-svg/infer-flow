@@ -97,7 +97,17 @@ async def test_trusted_host_rejects_unlisted_host_header(
         transport=ASGITransport(app=app),
         base_url="http://evil.example.com",
     ) as ac:
-        response = await ac.get("/health/live")
+        response = await ac.get(
+            "/health/live",
+            headers={"X-Request-ID": "req-bad-host-1"},
+        )
 
     assert response.status_code == 400
-    assert response.headers["X-Request-ID"]
+    assert response.headers["X-Request-ID"] == "req-bad-host-1"
+    assert response.json() == {
+        "error": {
+            "code": "invalid_host_header",
+            "message": "Invalid host header.",
+            "request_id": "req-bad-host-1",
+        }
+    }

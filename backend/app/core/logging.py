@@ -45,11 +45,16 @@ _AUTH_SCHEME_RE = re.compile(
     r"\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+",
     re.IGNORECASE,
 )
+_SENSITIVE_KEY_PATTERN = (
+    r"(?:authorization|proxy[-_]?authorization|api[-_]?key|x-api-key|password|passwd|"
+    r"secret|app_secret_key|provider_encryption_key|encryption_key|private_key|"
+    r"token|access_token|refresh_token|id_token|dsn|database_url|redis_url|"
+    r"cookie|set-cookie|credential|credentials|session_id)"
+)
 _KEY_VALUE_SECRET_RE = re.compile(
-    r"\b(authorization|proxy-authorization|api[_-]?key|x-api-key|password|passwd|"
-    r"secret|app_secret_key|provider_encryption_key|token|access_token|refresh_token|"
-    r"id_token|dsn|database_url|redis_url|cookie|set-cookie)"
-    r"(\s*[=:]\s*)([^\s,;'\")}\]]+)",
+    rf"""(?P<kquote>["']?)\b(?P<key>(?:[a-z0-9_-]+[_-])?{_SENSITIVE_KEY_PATTERN})\b(?P=kquote)"""
+    r"""(?P<sep>\s*[=:]\s*)"""
+    r"""(?:(?P<vquote>["'])(?P<qval>(?:\\.|(?!(?P=vquote)).)*)(?P=vquote)|(?P<uval>[^\s,;'"}\]]+))""",
     re.IGNORECASE,
 )
 _KNOWN_TOKEN_PREFIX_RE = re.compile(
@@ -63,6 +68,16 @@ _STANDARD_RECORD_ATTRS = frozenset(logging.makeLogRecord({}).__dict__.keys()) | 
 }
 
 
+def _replace_key_value_secret(match: re.Match[str]) -> str:
+    kquote = match.group("kquote")
+    key = match.group("key")
+    sep = match.group("sep")
+    vquote = match.group("vquote")
+    if vquote is not None:
+        return f"{kquote}{key}{kquote}{sep}{vquote}{REDACTED}{vquote}"
+    return f"{kquote}{key}{kquote}{sep}{REDACTED}"
+
+
 def is_sensitive_key(key: str) -> bool:
     """Return True if a field or header name may hold credentials or secrets."""
     normalized = key.strip().lower().replace("-", "_")
@@ -70,11 +85,11 @@ def is_sensitive_key(key: str) -> bool:
 
 
 def redact_text(text: str) -> str:
-    """Redact credential URLs, auth headers, token prefixes, and key=value secrets."""
+    """Redact credential URLs, auth headers, token prefixes, and key-value secrets."""
     redacted = _URL_USERINFO_RE.sub(rf"\1{REDACTED}:{REDACTED}@", text)
     redacted = _URL_PASS_ONLY_RE.sub(rf"\1:{REDACTED}@", redacted)
     redacted = _AUTH_SCHEME_RE.sub(rf"\1 {REDACTED}", redacted)
-    redacted = _KEY_VALUE_SECRET_RE.sub(rf"\1\2{REDACTED}", redacted)
+    redacted = _KEY_VALUE_SECRET_RE.sub(_replace_key_value_secret, redacted)
     redacted = _KNOWN_TOKEN_PREFIX_RE.sub(REDACTED, redacted)
     return redacted
 

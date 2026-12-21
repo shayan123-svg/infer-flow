@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import redact_text
-from app.core.request_context import REQUEST_ID_HEADER, get_request_id
+from app.core.request_context import REQUEST_ID_HEADER, get_request_id, request_id_ctx
 
 logger = logging.getLogger(__name__)
 
@@ -134,10 +134,18 @@ def register_exception_handlers(app: FastAPI) -> None:
         exc: Exception,
     ) -> JSONResponse:
         request_id = resolve_request_id(request)
-        logger.exception(
-            "Unhandled exception during request processing",
-            extra={"error_type": type(exc).__name__},
-        )
+        token = request_id_ctx.set(request_id) if request_id and get_request_id() is None else None
+        try:
+            logger.exception(
+                "Unhandled exception during request processing",
+                extra={
+                    "error_type": type(exc).__name__,
+                    "request_id": request_id or None,
+                },
+            )
+        finally:
+            if token is not None:
+                request_id_ctx.reset(token)
         return build_error_response(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             code="internal_server_error",

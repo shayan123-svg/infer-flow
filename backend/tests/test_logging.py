@@ -62,7 +62,8 @@ def test_json_log_formatter_redacts_exception_tracebacks() -> None:
     formatter = JsonLogFormatter(environment="test")
     try:
         raise RuntimeError(
-            "Failed DSN postgresql+asyncpg://admin:verysecretpass@10.0.0.5:5432/prod"
+            "Failed DSN postgresql+asyncpg://admin:verysecretpass@10.0.0.5:5432/prod "
+            'with password="hunter2" and payload={"api_key":"top-secret-key","secret":"s3cr3t"}'
         )
     except RuntimeError as exc:
         record = logging.LogRecord(
@@ -77,6 +78,9 @@ def test_json_log_formatter_redacts_exception_tracebacks() -> None:
         output = formatter.format(record)
         parsed = json.loads(output)
         assert "verysecretpass" not in parsed["exception"]
+        assert "hunter2" not in parsed["exception"]
+        assert "top-secret-key" not in parsed["exception"]
+        assert "s3cr3t" not in parsed["exception"]
         assert REDACTED in parsed["exception"]
 
 
@@ -95,3 +99,36 @@ def test_redact_helpers_cover_common_patterns() -> None:
 
     nested = redact_value({"nested": {"password": "pw", "safe": "ok"}})
     assert nested == {"nested": {"password": REDACTED, "safe": "ok"}}
+
+
+def test_redact_text_handles_quoted_and_json_secrets() -> None:
+    payload = (
+        'password="hunter2" '
+        "db_password='quoted secret with spaces' "
+        '{"password":"json-hunter2","token":"tok-val","api_key":"key-val","user":"alice"} '
+        "{'secret': 'single-quoted-secret', 'authorization': 'Bearer abc123'} "
+        'client_secret="escaped\\"quote\\"secret" '
+        'tokenizer="cl100k_base"'
+    )
+    cleaned = redact_text(payload)
+
+    for leaked in (
+        "hunter2",
+        "quoted secret with spaces",
+        "json-hunter2",
+        "tok-val",
+        "key-val",
+        "single-quoted-secret",
+        "abc123",
+        "escaped",
+    ):
+        assert leaked not in cleaned
+
+    assert 'password="[REDACTED]"' in cleaned
+    assert "db_password='[REDACTED]'" in cleaned
+    assert '"password":"[REDACTED]"' in cleaned
+    assert '"token":"[REDACTED]"' in cleaned
+    assert '"api_key":"[REDACTED]"' in cleaned
+    assert '"user":"alice"' in cleaned
+    assert "'secret': '[REDACTED]'" in cleaned
+    assert 'tokenizer="cl100k_base"' in cleaned
