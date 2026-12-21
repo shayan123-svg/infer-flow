@@ -1,0 +1,86 @@
+# ---------------------------------------------------------------------------
+# InferFlow root .gitignore
+# Applies to the whole monorepo. Keep secrets and local state out of Git.
+# ---------------------------------------------------------------------------
+
+# --- Secrets and environment ------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
+.secrets/
+credentials*.json
+service-account*.json
+
+# --- Python ----------------------------------------------------------------
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.pyright/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.tox/
+.hypothesis/
+
+# --- Node / Next.js --------------------------------------------------------
+node_modules/
+.pnpm-store/
+.next/
+out/
+.turbo/
+.vercel/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Rust (Phase 6) --------------------------------------------------------
+target/
+**/*.rs.bk
+
+# --- Databases, dumps and data --------------------------------------------
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.gz
+pgdata/
+redis-data/
+data/
+
+# --- Logs and runtime ------------------------------------------------------
+*.log
+logs/
+tmp/
+.cache/
+
+# --- Coverage and test artifacts ------------------------------------------
+test-results/
+playwright-report/
+blob-report/
+
+# --- OS and editor junk ----------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
