@@ -1,0 +1,202 @@
+name: CI
+
+# Phase 1 baseline CI for InferFlow.
+# - No repository secrets are required.
+# - Real-provider smoke tests must stay opt-in and out of ordinary pull-request CI.
+# - Backend and frontend jobs detect their project files after checkout and stay green
+#   (as a quick skip) until backend/ and frontend/ exist.
+# - Rust CI (fmt, clippy, test, maturin build) will be added when the Rust crate exists
+#   (Phase 6 in the implementation backlog / Phase 7 "Rust extension").
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  infra-check:
+    name: Infra (Compose config and env hygiene)
+    runs-on: ubuntu-latest
+    env:
+      # Safe non-secret placeholders used only to exercise variable interpolation.
+      POSTGRES_USER: ci_validation
+      POSTGRES_PASSWORD: ci_validation_only
+      POSTGRES_DB: inferflow
+      REDIS_PASSWORD: ci_validation_only
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Ensure no .env files are tracked in Git
+        run: |
+          tracked="$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vE '\.env\.example$' || true)"
+          if [ -n "$tracked" ]; then
+            echo "::error::Environment files must never be tracked in Git (only .env.example is allowed):"
+            echo "$tracked"
+            exit 1
+          fi
+          echo "No tracked .env files found."
+
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
+
+      - name: Enforce loopback-only infrastructure ports
+        run: |
+          docker compose config --format json > /tmp/inferflow-compose.json
+          python3 - <<'PY'
+          import json
+          import sys
+
+          with open("/tmp/inferflow-compose.json", encoding="utf-8") as handle:
+              config = json.load(handle)
+          services = config.get("services", {})
+          errors = []
+          for name in ("postgres", "redis"):
+              if name not in services:
+                  errors.append(f"{name}: service is missing")
+                  continue
+              ports = services[name].get("ports") or []
+              if not ports:
+                  errors.append(f"{name}: no published port declared")
+              for port in ports:
+                  host_ip = port.get("host_ip")
+                  if host_ip != "127.0.0.1":
+                      errors.append(
+                          f"{name}: port {port.get('published')} binds to '{host_ip}' instead of 127.0.0.1"
+                      )
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print("Loopback-only bindings verified for postgres and redis.")
+          PY
+
+  backend-ci:
+    name: Backend (Python 3.12 + uv)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Detect backend project
+        id: detect
+        run: |
+          if [ -f backend/pyproject.toml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "backend/pyproject.toml not found; skipping backend checks."
+          fi
+
+      - name: Set up uv with Python 3.12
+        if: steps.detect.outputs.present == 'true'
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: |
+            backend/uv.lock
+            backend/pyproject.toml
+
+      - name: Install backend dependencies
+        if: steps.detect.outputs.present == 'true'
+        working-directory: backend
+        run: |
+          if [ -f uv.lock ]; then
+            uv sync --frozen
+          else
+            echo "::warning::backend/uv.lock is missing; falling back to 'uv sync'. Commit uv.lock for reproducible installs."
+            uv sync
+          fi
+
+      - name: Ruff format check
+        if: steps.detect.outputs.present == 'true'
+        working-directory: backend
+        run: uv run ruff format --check .
+
+      - name: Ruff lint
+        if: steps.detect.outputs.present == 'true'
+        working-directory: backend
+        run: uv run ruff check .
+
+      - name: Mypy type check
+        if: steps.detect.outputs.present == 'true'
+        working-directory: backend
+        run: uv run mypy app
+
+      - name: Pytest
+        if: steps.detect.outputs.present == 'true'
+        working-directory: backend
+        run: uv run pytest
+
+  frontend-ci:
+    name: Frontend (Node 22 + pnpm)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Detect frontend project
+        id: detect
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            if grep -qE '"packageManager"[[:space:]]*:[[:space:]]*"pnpm@' frontend/package.json; then
+              echo "pinned=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "pinned=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "pinned=false" >> "$GITHUB_OUTPUT"
+            echo "frontend/package.json not found; skipping frontend checks."
+          fi
+
+      - name: Set up pnpm (version pinned in package.json)
+        if: steps.detect.outputs.pinned == 'true'
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: frontend/package.json
+
+      - name: Set up pnpm (default version)
+        if: steps.detect.outputs.present == 'true' && steps.detect.outputs.pinned != 'true'
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 10
+
+      - name: Set up Node.js 22
+        if: steps.detect.outputs.present == 'true'
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Install frontend dependencies
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: pnpm lint
+
+      - name: Type check
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: pnpm typecheck
+
+      - name: Test
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: pnpm test
+
+      - name: Build
+        if: steps.detect.outputs.present == 'true'
+        working-directory: frontend
+        run: pnpm build
