@@ -1,0 +1,22 @@
+# Keep the build context small and never send local secrets into the image build.
+.git
+.gitignore
+**/.git
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.cache
+**/.DS_Store
+graphify-out
+docs
+inferflow-project-docs
+PROJECT_PROGRESS.md
+README.md

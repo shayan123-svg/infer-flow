@@ -1,20 +1,23 @@
-# InferFlow local infrastructure: PostgreSQL (with pgvector) + Redis.
+# InferFlow local stack: PostgreSQL (with pgvector), Redis, FastAPI backend
+# and Next.js frontend.
 #
 # Scope: Phase 1 local development. Local Postgres + pgvector remains the default;
-# Supabase is optional in Phase 2 via DATABASE_URL.
+# Supabase is optional in Phase 2 via DATABASE_URL. The backend and frontend
+# images are both built from the single root Dockerfile (one build target each).
 #
 # Security:
 # - Host ports bind to 127.0.0.1 only. Never change these to 0.0.0.0 for local use.
 # - The defaults below are local-development credentials, not real secrets.
-#   Override them with a local, uncommitted .env file (see inferflow-project-docs/.env.example).
+#   Override them with a local, uncommitted .env file (see .env.example).
 # - postgres/init.sql creates the pgvector extension once, on an empty data volume.
 #
 # Common commands (run from the repository root):
-#   docker compose up -d postgres redis   # start
-#   docker compose ps                     # check health
-#   docker compose stop                   # stop, keep data volumes
-#   docker compose down                   # remove containers/network, keep data volumes
-#   docker compose down -v                # DESTRUCTIVE: also deletes postgres_data and redis_data
+#   docker compose up -d --build           # build app images, start full stack
+#   docker compose up -d postgres redis    # start only Postgres + Redis
+#   docker compose ps                      # check health
+#   docker compose stop                    # stop, keep data volumes
+#   docker compose down                    # remove containers/network, keep data volumes
+#   docker compose down -v                 # DESTRUCTIVE: also deletes postgres_data and redis_data
 
 name: inferflow
 
@@ -77,6 +80,83 @@ services:
     mem_limit: 256m
     cpus: 0.5
     pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - inferflow_local
+
+  backend:
+    image: inferflow-backend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      # In-container service names; do not reuse the host-oriented URLs from .env here.
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-inferflow}:${POSTGRES_PASSWORD:-inferflow_local_dev_password}@postgres:5432/${POSTGRES_DB:-inferflow}"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:-inferflow_local_dev_redis_password}@redis:6379/0"
+    ports:
+      # Loopback-only: not reachable from the LAN.
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - inferflow_local
+
+  frontend:
+    image: inferflow-frontend:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: frontend
+      args:
+        # Inlined into the browser bundle at build time; must be reachable from the host.
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://127.0.0.1:8000}
+    restart: unless-stopped
+    ports:
+      # Loopback-only: not reachable from the LAN.
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
     security_opt:
       - no-new-privileges:true
     logging:

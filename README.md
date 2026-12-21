@@ -7,8 +7,9 @@ chooses a model with policy-driven routing, handles retries and timeouts, caches
 and records usage, cost and latency. Core infrastructure runs on your machine with Docker
 Compose. Cloud LLM APIs stay optional.
 
-> Status: **Phase 0 foundation.** This repository currently contains the specification,
-> architecture decisions and repository skeleton. Application code arrives with Phase 1.
+> Status: **Phase 1 foundation.** The FastAPI backend health API and Next.js dashboard shell
+> are in place. Model providers, inference routing, request history and benchmarks remain
+> later roadmap work.
 
 ## Documentation map
 
@@ -60,7 +61,8 @@ infer-flow/
 └── .gitignore
 ```
 
-Directories marked Phase 1 are owned by other workstreams and do not exist yet.
+The backend and frontend are early foundations; the main product API and model workflows
+are not implemented yet.
 
 ## Prerequisites
 
@@ -77,19 +79,27 @@ Directories marked Phase 1 are owned by other workstreams and do not exist yet.
 ## Local setup
 
 ```bash
-# 1. Environment file (placeholders only)
+# 1. Local environment (development placeholders only)
 cp .env.example .env
+cp .env.example backend/.env
+cp frontend/.env.example frontend/.env.local
 
 # 2. Local infrastructure: Postgres + pgvector, Redis
 make infra-up
 
-# 3. Backend (once backend/ exists)
-cd backend && uv sync && uv run alembic upgrade head
-cd .. && make backend          # FastAPI dev server
+# 3. Install dependencies once
+cd backend && uv sync --locked
+cd ../frontend && pnpm install --frozen-lockfile
+cd ..
 
-# 4. Frontend (once frontend/ exists)
-make frontend                  # Next.js dev server on :3000
+# 4. Start backend and frontend in separate terminals
+make backend
+make frontend
 ```
+
+The dashboard runs at `http://localhost:3000`. The interactive Swagger API page is at
+`http://127.0.0.1:8000/docs`; the OpenAPI JSON is at `/openapi.json`. FastAPI serves these
+pages by default, and the current health endpoints are listed there.
 
 Run `make help` for the full target list.
 
