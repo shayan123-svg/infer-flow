@@ -11,9 +11,18 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/instrument-serif": "5.3.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "3.2.2",
+    "framer-motion": "15.0.3",
+    "geist": "1.10.0",
+    "gsap": "3.15.1",
     "next": "15.5.9",
+    "postprocessing": "6.39.6",
     "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "react-dom": "19.1.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.3",
@@ -22,10 +31,12 @@
     "@types/node": "22.19.3",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "5.1.2",
     "eslint": "9.39.1",
     "eslint-config-next": "15.5.9",
     "jsdom": "27.2.0",
+    "playwright-core": "^1.66.1",
     "typescript": "5.9.3",
     "vitest": "4.0.16"
   }

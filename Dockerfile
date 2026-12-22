@@ -73,6 +73,7 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
+COPY --from=frontend-builder --chown=node:node /app/public ./public
 COPY --from=frontend-builder --chown=node:node /app/.next/standalone ./
 COPY --from=frontend-builder --chown=node:node /app/.next/static ./.next/static
 
