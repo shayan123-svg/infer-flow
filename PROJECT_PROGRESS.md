@@ -1,9 +1,10 @@
 # InferFlow Project Progress
 
-_Last checked: 21 Dec 2026, 11:54 PKT (UTC+5). Source: local git state and GitHub (PRs, branches, Actions)._
+_Last checked: 22 Dec 2026, 17:15 PKT (UTC+5). Source: local git state, frontend build/test verification, and GitHub (PRs, branches, Actions)._
 
 ## Current snapshot
 
+- **Local Phase 2 landing page (`feat/phase2-landing-page`):** Local-only (uncommitted, not pushed, not merged). Upgraded `/` across all 5 vertical 3D pipeline sections (`Hero`, `Provider Connection`, `Security`, `Intelligent Routing`, `One API`), and tuned Section 05 to match `frame_010.png`: centered `InferFlow Console` preview directly below the machined square microchip and vertical coral laser, peeking Section 04 pedestals along the top rim, crisp right-side BYOK copy and CTA unobstructed by foreground layers, SVG fractal-turbulence cumulus cloud bank + volumetric GLSL rising mist along the bottom and lower edges, and accurate tall-section scroll stops for mobile Section 05. `/overview` live backend health dashboard remains intact. Verified after final edits: `pnpm lint`, `pnpm typecheck`, `pnpm test` (`4` files, `16/16`), `pnpm build`, and Playwright Chromium SwiftShader screenshots (`05-dashboard.png`, `06-mobile-top.png`, `07-reduced-motion.png`, `08-mobile-dashboard.png`) with zero console/page errors and zero mobile overflow (`01-hero.png`–`04-routing.png` were verified prior to the final Section 05 / scroll-stop polish).
 - **GitHub `main`:** `4741a23`, merge of PR #6. The local `main` branch still matches `origin/main`.
 - **Runnable local branch:** `local/run-ready` at `8cc4de8`, based on current `main` plus the backend logging/error hardening change cherry-picked from `042bdc7`. This branch is local only and is not pushed.
 - **Dependencies and environment:** Backend dependencies installed with `uv sync --locked`; frontend packages installed with `pnpm install --frozen-lockfile`. Local `.env`, `backend/.env`, and `frontend/.env.local` were copied from the committed templates and are ignored by Git.
