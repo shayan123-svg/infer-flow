@@ -7,11 +7,8 @@ import { smooth } from './materials';
 import type { StoryLayout } from './Scene';
 
 /**
- * Page gradient + rising volumetric mist rendered inside the 3D scene, behind every object.
- * Rendering it here (instead of a second WebGL canvas on top) keeps one GPU context, lets the
- * glass refract the real backdrop, and stops the mist from washing out materials and text.
- *
- * Output is pre-compensated for the Khronos Neutral tone mapper so the brand colours land exactly.
+ * Page gradient + lightweight rising atmospheric mist rendered inside the 3D scene.
+ * Calibrated for NeutralToneMapping and fast single-pass fragment execution at 60/120fps.
  */
 
 const STOPS: [number, string][] = [
@@ -20,16 +17,15 @@ const STOPS: [number, string][] = [
   [0.24, '#1c2c44'],
   [0.34, '#2e435d'],
   [0.44, '#4c6682'],
-  [0.54, '#788f9f'],
-  [0.64, '#b6bab4'],
-  [0.74, '#d6cfc2'],
-  [0.84, '#eae2d4'],
+  [0.52, '#99a8b2'],
+  [0.59, '#d2cdc2'],
+  [0.67, '#e2dacd'],
+  [0.77, '#eee7d9'],
   [1.0, '#f4ede0'],
 ];
 
 const hexToVec = (hex: string) => {
   const c = new Color(hex);
-  // Color.set() converts sRGB -> linear; we want raw sRGB triplets for in-shader mixing.
   c.convertLinearToSRGB();
   return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
 };
@@ -80,18 +76,6 @@ float fbm2(vec2 p) {
   return v;
 }
 
-float fbm3(vec2 p) {
-  float v = 0.0;
-  float a = 0.5;
-  mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 3; i++) {
-    v += a * noise(p);
-    p = r * p * 2.04 + vec2(1.7, 1.1);
-    a *= 0.5;
-  }
-  return v;
-}
-
 vec3 gradient(float y) {
 ${GRADIENT_GLSL}
   return ${hexToVec(STOPS[STOPS.length - 1][1])};
@@ -101,21 +85,6 @@ vec3 srgbToLinear(vec3 c) {
   return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
 }
 
-// Inverse of Khronos PBR Neutral (ignoring its <1% desaturation term).
-vec3 invNeutral(vec3 t) {
-  const float startC = 0.76;
-  const float d = 0.24;
-  vec3 c = t;
-  float peak = max(t.r, max(t.g, t.b));
-  if (peak > startC) {
-    float p = d * d / (1.0 - min(peak, 0.995)) - d + startC;
-    c *= p / peak;
-  }
-  float m = min(c.r, min(c.g, c.b));
-  float off = m < 0.04 ? sqrt(max(m, 0.0) / 6.25) - m : 0.04;
-  return c + off;
-}
-
 void main() {
   vec2 uv = vUv;
   float pageY = clamp((uScrollPx + (1.0 - uv.y) * uViewH) / max(uPageH, 1.0), 0.0, 1.0);
@@ -123,54 +92,45 @@ void main() {
 
   // Soft studio light pool behind the hero object.
   vec2 sd = (uv - uSpot) * vec2(uAspect, 1.0);
-  col += vec3(0.05, 0.062, 0.085) * uSpotStrength * exp(-dot(sd, sd) * 2.4);
+  col += vec3(0.055, 0.072, 0.105) * uSpotStrength * exp(-dot(sd, sd) * 2.2);
 
-  // Gentle optical vignette, stronger on the dark chapters.
-  vec2 vv = (uv - 0.5) * vec2(uAspect * 0.7, 1.0);
-  col *= 1.0 - dot(vv, vv) * mix(0.34, 0.07, smoothstep(0.35, 0.8, pageY));
+  // Gentle optical vignette only on the dark navy chapters (fades out cleanly before Section 04).
+  vec2 vv = (uv - 0.5) * vec2(uAspect * 0.65, 1.0);
+  col *= 1.0 - dot(vv, vv) * mix(0.16, 0.0, smoothstep(0.32, 0.54, pageY));
 
-  // Rising volumetric smoke & mist: domain-warped FBM advecting upward from y = 0 -> y = 1.
-  vec2 p = vec2(uv.x * uAspect, uv.y);
-  float t = uTime;
-  vec2 q = vec2(
-    fbm2(p * 1.45 + vec2(0.04 * t, -0.16 * t)),
-    fbm2(p * 1.65 + vec2(-0.035 * t, -0.22 * t) + vec2(4.2, 1.7))
-  );
-  float cloudBase = fbm3(p * 1.42 + q * 1.32 + vec2(0.012 * t, -0.18 * t));
-  float cloudDetail = fbm2(p * 3.1 - q * 0.78 + vec2(-0.028 * t, -0.32 * t));
-  float cloudField = cloudBase * 0.65 + cloudDetail * 0.35;
+  // Lightweight atmospheric mist concentrated near lower horizon & final chapters.
+  float boost = smoothstep(0.58, 0.96, uScroll);
+  float bottomMask = smoothstep(0.76, 0.0, uv.y);
+  if (bottomMask > 0.01 && (boost > 0.01 || pageY > 0.25)) {
+    vec2 p = vec2(uv.x * uAspect, uv.y);
+    float t = uTime;
+    vec2 q = vec2(
+      fbm2(p * 1.4 + vec2(0.03 * t, -0.14 * t)),
+      fbm2(p * 1.6 + vec2(-0.025 * t, -0.18 * t) + vec2(4.2, 1.7))
+    );
+    float cloud = fbm2(p * 1.55 + q * 1.2 + vec2(0.01 * t, -0.15 * t));
+    float plumes = smoothstep(0.28, 0.74, cloud);
 
-  // Sculptural directional top-right lighting for visible 3D cumulus depth.
-  float cloudOffset = fbm2((p + vec2(-0.065, -0.075)) * 1.42 + q * 1.32 + vec2(0.012 * t, -0.18 * t));
-  float crest = pow(clamp((cloudBase - cloudOffset) * 8.2 + 0.46, 0.0, 1.0), 1.3);
+    float leftMound = exp(-pow((uv.x - 0.14) / 0.26, 2.0)) * smoothstep(0.62, 0.04, uv.y);
+    float rightMound = exp(-pow((uv.x - 0.90) / 0.24, 2.0)) * smoothstep(0.48, 0.02, uv.y);
+    float bottomBank = pow(clamp(1.0 - uv.y * 1.6, 0.0, 1.0), 1.15);
 
-  float plumes = smoothstep(0.28, 0.72, cloudField);
-  float wisps = smoothstep(0.46, 0.86, cloudDetail);
+    float bankShape = bottomBank * (0.24 + 0.76 * boost) + (leftMound * 0.75 + rightMound * 0.45) * boost;
+    float density = clamp(bankShape * (0.45 + 0.65 * plumes), 0.0, 0.88);
 
-  float boost = smoothstep(0.62, 0.96, uScroll);
-  float leftMound = exp(-pow((uv.x - 0.14) / 0.25, 2.0)) * smoothstep(0.62, 0.04, uv.y);
-  float rightMound = exp(-pow((uv.x - 0.90) / 0.22, 2.0)) * smoothstep(0.48, 0.02, uv.y);
-  float bottomBank = pow(clamp(1.0 - uv.y * 1.65, 0.0, 1.0), 1.15);
-  float risingCurtain = pow(clamp(1.0 - uv.y * 0.58, 0.0, 1.0), 0.95);
+    vec3 mistShadow = mix(vec3(0.28, 0.37, 0.5), vec3(0.74, 0.68, 0.6), smoothstep(0.22, 0.72, pageY));
+    vec3 mistCrest = mix(vec3(0.84, 0.9, 0.96), vec3(1.0, 0.996, 0.984), smoothstep(0.18, 0.68, pageY));
+    vec3 mist = mix(mistShadow, mistCrest, plumes);
+    col = mix(col, mist, density);
+  }
 
-  float bankShape = bottomBank * (0.28 + 0.72 * boost) + (leftMound * 0.82 + rightMound * 0.48) * boost;
-  float bankAlpha = bankShape * (0.46 + 0.74 * plumes);
-  float veilAlpha = risingCurtain * (0.1 + 0.12 * boost) * plumes + wisps * 0.1;
-  float density = clamp(bankAlpha + veilAlpha, 0.0, 0.92);
+  // Subtle dither to eliminate banding.
+  col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
 
-  vec3 mistShadow = mix(vec3(0.26, 0.35, 0.48), vec3(0.71, 0.65, 0.58), smoothstep(0.22, 0.72, pageY));
-  vec3 mistCrest = mix(vec3(0.82, 0.88, 0.95), vec3(1.0, 0.996, 0.984), smoothstep(0.18, 0.68, pageY));
-  vec3 mist = mix(mistShadow, mistCrest, mix(0.06, 1.0, crest));
-  col = mix(col, mist, density);
-
-  // Blue-noise-ish dither to kill gradient banding.
-  col += (hash(gl_FragCoord.xy + fract(uTime * 0.37) * 31.0) - 0.5) / 255.0;
-
-  gl_FragColor = vec4(invNeutral(srgbToLinear(clamp(col, 0.0, 1.0))), 1.0);
+  gl_FragColor = vec4(srgbToLinear(clamp(col, 0.0, 1.0)), 1.0);
 }
 `;
 
-/** Same gradient in JS, used for depth fog so distant parts melt into the page colour. */
 const STOP_COLORS = STOPS.map(([pos, hex]) => [pos, new Color(hex)] as const);
 function gradientAt(y: number, out: Color) {
   for (let i = 1; i < STOP_COLORS.length; i += 1) {
@@ -204,6 +164,7 @@ export function Backdrop({
         fragmentShader,
         depthTest: false,
         depthWrite: false,
+        toneMapped: false,
         uniforms: {
           uTime: { value: 4.2 },
           uScroll: { value: 0 },
@@ -211,7 +172,7 @@ export function Backdrop({
           uViewH: { value: 1 },
           uPageH: { value: 1 },
           uAspect: { value: 1 },
-          uSpot: { value: [0.74, 0.5] },
+          uSpot: { value: [0.72, 0.5] },
           uSpotStrength: { value: 1 },
         },
       }),
@@ -219,7 +180,7 @@ export function Backdrop({
   );
 
   useEffect(() => {
-    const fog = new Fog('#0b1222', 11, 34);
+    const fog = new Fog('#0b1222', 12, 36);
     scene.fog = fog;
     return () => {
       scene.fog = null;
@@ -239,7 +200,7 @@ export function Backdrop({
     u.uViewH.value = viewH;
     u.uPageH.value = pageH;
     u.uAspect.value = state.size.width / Math.max(1, viewH);
-    u.uSpot.value = compact ? [0.5, 0.72] : [0.74, 0.5];
+    u.uSpot.value = compact ? [0.5, 0.72] : [0.72, 0.5];
     u.uSpotStrength.value = 1 - smooth(0, 0.85, clockRef.current);
 
     if (scene.fog instanceof Fog) {

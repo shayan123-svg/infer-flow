@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from 'react';
 import {
+  AdditiveBlending,
   CanvasTexture,
   Color,
   DoubleSide,
@@ -16,9 +17,6 @@ import {
 
 export const CORAL = '#FF6B5B';
 
-/** HDR colour (values above 1 feed the bloom pass; tone mapping keeps the hue). */
-export const hdr = (hex: string, k: number) => new Color(hex).multiplyScalar(k);
-
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 export const smooth = (from: number, to: number, value: number) => {
   const x = clamp01((value - from) / (to - from));
@@ -29,7 +27,7 @@ export const smooth = (from: number, to: number, value: number) => {
  * Lathe profile helpers: precisely chamfered machined parts.
  * Points are (radius, height) pairs, revolved around the Y axis.
  */
-export function lathe(points: [number, number][], segments = 96) {
+export function lathe(points: [number, number][], segments = 84) {
   return new LatheGeometry(
     points.map(([r, y]) => new Vector2(r, y)),
     segments,
@@ -37,7 +35,7 @@ export function lathe(points: [number, number][], segments = 96) {
 }
 
 /** Solid disc with chamfered top and bottom edges, centred on y = 0. */
-export function chamferedDisc(radius: number, height: number, chamfer: number, segments = 96) {
+export function chamferedDisc(radius: number, height: number, chamfer: number, segments = 84) {
   const h = height / 2;
   return lathe(
     [
@@ -53,7 +51,7 @@ export function chamferedDisc(radius: number, height: number, chamfer: number, s
 }
 
 /** Solid machined ring (washer) with chamfered edges, centred on y = 0. */
-export function chamferedRing(inner: number, outer: number, height: number, chamfer: number, segments = 96) {
+export function chamferedRing(inner: number, outer: number, height: number, chamfer: number, segments = 84) {
   const h = height / 2;
   return lathe(
     [
@@ -80,9 +78,9 @@ function shadowTexture() {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, 'rgba(4,7,14,0.62)');
-  g.addColorStop(0.35, 'rgba(4,7,14,0.34)');
-  g.addColorStop(0.7, 'rgba(4,7,14,0.08)');
+  g.addColorStop(0, 'rgba(4,7,14,0.54)');
+  g.addColorStop(0.38, 'rgba(4,7,14,0.28)');
+  g.addColorStop(0.72, 'rgba(4,7,14,0.06)');
   g.addColorStop(1, 'rgba(4,7,14,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
@@ -91,131 +89,180 @@ function shadowTexture() {
   return texture;
 }
 
+export function createGlowTexture() {
+  if (typeof document === 'undefined') return null;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const c = size / 2;
+  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+  g.addColorStop(0.0, 'rgba(255, 248, 242, 1.0)');
+  g.addColorStop(0.18, 'rgba(255, 194, 174, 0.92)');
+  g.addColorStop(0.42, 'rgba(255, 107, 91, 0.56)');
+  g.addColorStop(0.72, 'rgba(255, 107, 91, 0.14)');
+  g.addColorStop(1.0, 'rgba(255, 107, 91, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
 export function createMaterials() {
+  const glowTex = createGlowTexture();
   return {
-    /** Dark anodised aluminium housing. */
+    /** Anodised slate-graphite housing with crisp chamfer highlights. */
     graphite: new MeshPhysicalMaterial({
-      color: '#2b303a',
-      metalness: 0.92,
-      roughness: 0.36,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.32,
+      color: '#2d3646',
+      metalness: 0.84,
+      roughness: 0.34,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 1.45,
     }),
-    /** Bead-blasted graphite for bases and chassis. */
-    graphiteMatte: new MeshPhysicalMaterial({ color: '#1d2129', metalness: 0.78, roughness: 0.52 }),
-    /** Brushed titanium for spines, bezels, pins. */
+    /** Bead-blasted dark slate for chassis bases (readable separation from navy bg). */
+    graphiteMatte: new MeshPhysicalMaterial({
+      color: '#1e2534',
+      metalness: 0.68,
+      roughness: 0.46,
+      envMapIntensity: 1.2,
+    }),
+    /** Brushed titanium for bezels, rings, clamps, and spines. */
     titanium: new MeshPhysicalMaterial({
-      color: '#c3c8cf',
-      metalness: 1,
-      roughness: 0.27,
-      anisotropy: 0.65,
+      color: '#cdd6e3',
+      metalness: 0.95,
+      roughness: 0.23,
+      envMapIntensity: 1.35,
     }),
     /** Deep port recesses. */
-    recess: new MeshStandardMaterial({ color: '#06080c', metalness: 0.2, roughness: 0.75 }),
-    /** Smoked transmission glass (InferFlow Core sleeve). */
+    recess: new MeshStandardMaterial({ color: '#070b12', metalness: 0.2, roughness: 0.75 }),
+    /** Smoked architectural optical glass (single-pass physical glass, zero FBO lag). */
     smokedGlass: new MeshPhysicalMaterial({
-      color: '#ffffff',
-      metalness: 0,
-      roughness: 0.12,
-      transmission: 1,
-      thickness: 0.32,
+      color: '#34435a',
+      metalness: 0.08,
+      roughness: 0.11,
       ior: 1.5,
-      attenuationColor: new Color('#5f6b7f'),
-      attenuationDistance: 0.85,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.08,
-      specularIntensity: 1,
+      reflectivity: 0.95,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.5,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
     }),
-    /** Clear optical glass (tubes, discs, cabinets) — crisp physical reflections without redundant FBO passes. */
+    /** Clear optical glass (tubes, discs, cabinets). */
     clearGlass: new MeshPhysicalMaterial({
-      color: '#dce6f4',
+      color: '#dce6f5',
       metalness: 0.05,
       roughness: 0.08,
       ior: 1.48,
-      reflectivity: 0.92,
+      reflectivity: 0.94,
       clearcoat: 1,
       clearcoatRoughness: 0.05,
+      envMapIntensity: 1.35,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.28,
       depthWrite: false,
       side: DoubleSide,
     }),
     /** Frosted acid-etched glass (provider caps). */
     frostedGlass: new MeshPhysicalMaterial({
-      color: '#d8e2ef',
-      metalness: 0.04,
-      roughness: 0.34,
+      color: '#cfdbea',
+      metalness: 0.05,
+      roughness: 0.32,
       ior: 1.45,
-      reflectivity: 0.75,
+      reflectivity: 0.78,
       clearcoat: 0.65,
-      clearcoatRoughness: 0.24,
+      clearcoatRoughness: 0.22,
+      envMapIntensity: 1.25,
       transparent: true,
-      opacity: 0.46,
+      opacity: 0.44,
       depthWrite: false,
     }),
     /** Thin transparent halo bands. */
     haloGlass: new MeshPhysicalMaterial({
       color: '#dde5f1',
-      metalness: 0.3,
+      metalness: 0.25,
       roughness: 0.18,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.14,
       depthWrite: false,
       side: DoubleSide,
     }),
     /** Hair-thin data connections. */
-    hairline: new MeshBasicMaterial({ color: '#c8d3e6', transparent: true, opacity: 0.34, depthWrite: false }),
-    hairlineDark: new MeshBasicMaterial({ color: '#2a3446', transparent: true, opacity: 0.32, depthWrite: false }),
-    /** Optical glass pipe + coral plasma core. */
+    hairline: new MeshBasicMaterial({ color: '#c4d2e8', transparent: true, opacity: 0.28, depthWrite: false }),
+    /** Optical glass pipe + refined warm coral inner filament. */
     pipeGlass: new MeshPhysicalMaterial({
-      color: '#e8f0fa',
-      metalness: 0.04,
+      color: '#e5eef9',
+      metalness: 0.05,
       roughness: 0.08,
       clearcoat: 1,
       clearcoatRoughness: 0.05,
       ior: 1.48,
+      envMapIntensity: 1.35,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.28,
       side: DoubleSide,
       depthWrite: false,
     }),
     coralPlasma: new MeshBasicMaterial({
-      color: hdr(CORAL, 1.45),
+      color: '#ff8a73',
       transparent: true,
       opacity: 0.42,
-      toneMapped: false,
+      depthWrite: false,
+    }),
+    coralFilament: new MeshBasicMaterial({
+      color: '#ff9e85',
+      transparent: true,
+      opacity: 0.85,
       depthWrite: false,
     }),
     whiteBeam: new MeshBasicMaterial({
-      color: hdr('#fff4eb', 1.35),
+      color: '#f8f2ea',
       transparent: true,
-      opacity: 0.65,
-      toneMapped: false,
+      opacity: 0.48,
       depthWrite: false,
     }),
-    /** HDR coral filaments: only thin details glow. */
-    coral: new MeshBasicMaterial({ color: hdr(CORAL, 3.4), toneMapped: false }),
-    coralHot: new MeshBasicMaterial({ color: hdr(CORAL, 8), toneMapped: false }),
-    coralDim: new MeshBasicMaterial({ color: hdr(CORAL, 1.1), toneMapped: false }),
-    led: new MeshBasicMaterial({ color: hdr('#eef3ff', 2.4), toneMapped: false }),
+    /** Refined warm coral details (no harsh bloom blowouts). */
+    coral: new MeshBasicMaterial({ color: CORAL, transparent: true, opacity: 0.94 }),
+    coralHot: new MeshBasicMaterial({ color: '#ffc9b5', transparent: true, opacity: 0.98 }),
+    coralDim: new MeshBasicMaterial({ color: '#d85b4c', transparent: true, opacity: 0.72 }),
+    coralAura: new MeshBasicMaterial({
+      map: glowTex ?? undefined,
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.75,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    }),
+    led: new MeshBasicMaterial({ color: '#c4d7f4', transparent: true, opacity: 0.78 }),
     shadow: new MeshBasicMaterial({
       map: shadowTexture(),
       transparent: true,
       depthWrite: false,
-      toneMapped: false,
     }),
   };
 }
 
 export type Mats = ReturnType<typeof createMaterials>;
 
-/** Animated coral filament whose intensity can be driven per frame. */
-export function createCoralChannel(k = 2.2) {
-  return new MeshBasicMaterial({ color: hdr(CORAL, k), toneMapped: false });
+const _baseCoral = new Color(CORAL);
+const _hotCoral = new Color('#ffd0be');
+
+/** Animated coral filament whose luminance smoothly shifts between warm coral and bright peach. */
+export function createCoralChannel(k = 1.0) {
+  const m = new MeshBasicMaterial({ color: CORAL, transparent: true, opacity: 0.92 });
+  setCoral(m, k);
+  return m;
 }
 
 export function setCoral(material: MeshBasicMaterial, k: number) {
-  material.color.set(CORAL).multiplyScalar(k);
+  const t = clamp01((k - 0.8) / 4.5);
+  material.color.copy(_baseCoral).lerp(_hotCoral, t);
+  material.opacity = 0.65 + 0.35 * clamp01(k / 2.2);
 }
 
 export function useMaterials() {

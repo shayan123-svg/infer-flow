@@ -1,7 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#F4EDE0" />
-  <path d="M14 32h17m0 0 12-12m-12 12 12 12" fill="none" stroke="#14213D" stroke-linecap="round" stroke-linejoin="round" stroke-width="5" />
-  <circle cx="14" cy="32" r="5" fill="#FF6B5B" />
-  <circle cx="45" cy="20" r="5" fill="#FF6B5B" />
-  <circle cx="45" cy="44" r="5" fill="#FF6B5B" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="60" y1="0" x2="60" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#080D1B" />
+      <stop offset="68%" stop-color="#0E192F" />
+      <stop offset="100%" stop-color="#162542" />
+    </linearGradient>
+    <radialGradient id="mist" cx="50%" cy="100%" r="72%" fx="50%" fy="98%">
+      <stop offset="0%" stop-color="#F4EDE0" stop-opacity="0.46" />
+      <stop offset="48%" stop-color="#B8C0CC" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0E192F" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sq" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFA27E" />
+      <stop offset="100%" stop-color="#FF6B5B" />
+    </linearGradient>
+    <linearGradient id="ug" x1="28" y1="48" x2="102" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5D7496" stop-opacity="0.65" />
+      <stop offset="42%" stop-color="#B8CAE2" stop-opacity="0.88" />
+      <stop offset="85%" stop-color="#E1EAF6" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#94A9C7" stop-opacity="0.82" />
+    </linearGradient>
+    <linearGradient id="uc" x1="36" y1="53" x2="100" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6B5B" stop-opacity="0.32" />
+      <stop offset="55%" stop-color="#FF7D63" stop-opacity="0.86" />
+      <stop offset="100%" stop-color="#FFC79E" stop-opacity="0.96" />
+    </linearGradient>
+    <linearGradient id="lg" x1="28" y1="88" x2="94" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C94B8" stop-opacity="0.72" />
+      <stop offset="45%" stop-color="#BCCCE2" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#E2EBF8" stop-opacity="0.92" />
+    </linearGradient>
+    <linearGradient id="lc" x1="32" y1="88" x2="92" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6B5B" stop-opacity="0.48" />
+      <stop offset="55%" stop-color="#FF7D62" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#FFD0AA" stop-opacity="0.95" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="116" height="116" rx="28" fill="url(#bg)" />
+  <rect x="2" y="2" width="116" height="116" rx="28" fill="url(#mist)" />
+  <rect x="2.75" y="2.75" width="114.5" height="114.5" rx="27.25" stroke="rgba(222,232,248,0.16)" stroke-width="1.5" />
+  <rect x="28" y="45.5" width="8.5" height="8.5" rx="2.1" fill="url(#sq)" />
+  <rect x="17.5" y="50.5" width="8.5" height="8.5" rx="2.1" fill="url(#sq)" />
+  <rect x="25.5" y="57.5" width="8.5" height="8.5" rx="2.1" fill="url(#sq)" />
+  <rect x="18.5" y="63.5" width="8.5" height="8.5" rx="2.1" fill="url(#sq)" />
+  <path d="M35 49.5C47 49.5 52 29.5 72 29.5H101.5C98.5 37.5 91.5 42.5 79 42.5H65C54 42.5 49 54 35 54V49.5Z" fill="url(#ug)" />
+  <path d="M37 54.2C50.5 54.2 55 41.2 71.5 41.2H93.2C97.8 39 100.4 34.4 101.5 29.5C99.4 38.6 93.8 46.8 78.5 46.8H65.5C55 46.8 49.5 57.5 35.5 57.5L37 54.2Z" fill="url(#uc)" />
+  <path d="M30.5 89C31 76 41 72 47.5 64C54 56 58.5 51.5 73 51.5H93.5C90 60 83 63.5 71 64.5C61 65.5 56 71.5 49.5 79.5C43.5 86.8 37.5 89 30.5 89Z" fill="url(#lg)" />
+  <path d="M31.5 89C38.5 89 45.5 86.8 53 77.8C59.5 70 63.5 64.8 73.5 64.2C84.2 63.6 90.2 59.5 93.5 51.5C90.8 61.5 84.5 68.8 71.8 69.5C63.5 70 59.5 75.2 53.5 82.8C47.5 90.2 38.5 91.2 30.5 89.8L31.5 89Z" fill="url(#lc)" />
 </svg>

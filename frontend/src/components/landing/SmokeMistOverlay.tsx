@@ -1,70 +1,50 @@
-import { useId } from 'react';
-
 /**
- * Volumetric cumulus cloud & rising mist foreground bank (zero extra WebGL contexts).
- * Uses SVG fractal turbulence displacement on sunlit ivory/taupe cloud puffs so the bottom
- * and lower-left/right edges match the sculpted cloud horizon without obscuring UI text.
+ * Smooth GPU-composited atmospheric cumulus horizon for Section 05.
+ * Uses soft radial cloud shapes + gentle layered vector silhouettes so scrolling stays 60/120fps
+ * without CPU-heavy SVG feTurbulence filter re-rasterization.
  */
 export function SmokeMistOverlay({ scope = 'page' }: { scope?: 'page' | 'section' }) {
-  const uid = useId().replace(/:/g, '');
-  const filterId = `ifl-cumulus-${uid}`;
-
   return (
     <div className={scope === 'section' ? 'ifl-mist-foreground' : 'ifl-mist-static'} aria-hidden="true">
+      <div className="ifl-mist-glow" />
       <svg className="ifl-cloud-svg" viewBox="0 0 1440 420" preserveAspectRatio="none">
         <defs>
-          <filter id={filterId} x="-15%" y="-25%" width="130%" height="150%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.009 0.016" numOctaves="4" seed="11" result="noise" />
-            <feDisplacementMap in="SourceGraphic" in2="noise" scale="58" xChannelSelector="R" yChannelSelector="G" result="billow" />
-            <feGaussianBlur in="billow" stdDeviation="2.4" />
-          </filter>
-
-          <radialGradient id={`${uid}-lit`} cx="48%" cy="28%" r="64%">
-            <stop offset="0%" stopColor="#FFFDF9" stopOpacity="0.98" />
-            <stop offset="44%" stopColor="#F2E9DB" stopOpacity="0.88" />
-            <stop offset="78%" stopColor="#C4B5A2" stopOpacity="0.62" />
-            <stop offset="100%" stopColor="#B5A693" stopOpacity="0" />
-          </radialGradient>
-
-          <radialGradient id={`${uid}-soft`} cx="50%" cy="34%" r="60%">
-            <stop offset="0%" stopColor="#FFFDF9" stopOpacity="0.92" />
-            <stop offset="52%" stopColor="#E6DCCD" stopOpacity="0.68" />
+          <radialGradient id="ifl-cumulus-lit" cx="48%" cy="26%" r="66%">
+            <stop offset="0%" stopColor="#FFFDF9" stopOpacity="0.96" />
+            <stop offset="46%" stopColor="#F2E9DB" stopOpacity="0.82" />
+            <stop offset="82%" stopColor="#C8B9A6" stopOpacity="0.45" />
             <stop offset="100%" stopColor="#B8A996" stopOpacity="0" />
           </radialGradient>
-
-          <linearGradient id={`${uid}-fade`} x1="0" y1="0" x2="0" y2="1">
+          <radialGradient id="ifl-cumulus-soft" cx="50%" cy="32%" r="62%">
+            <stop offset="0%" stopColor="#FFFDF9" stopOpacity="0.88" />
+            <stop offset="56%" stopColor="#E6DCCD" stopOpacity="0.58" />
+            <stop offset="100%" stopColor="#B8A996" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="ifl-cumulus-fade" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#F4EDE0" stopOpacity="0" />
-            <stop offset="42%" stopColor="#F4EDE0" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#F4EDE0" stopOpacity="0.95" />
+            <stop offset="48%" stopColor="#F4EDE0" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#F4EDE0" stopOpacity="0.96" />
           </linearGradient>
         </defs>
 
-        <g filter={`url(#${filterId})`} className="ifl-cloud-bank ifl-cloud-bank-back">
-          {/* Left rising cumulus shoulder */}
-          <ellipse cx="140" cy="250" rx="260" ry="155" fill={`url(#${uid}-lit)`} />
-          <ellipse cx="30" cy="185" rx="195" ry="135" fill={`url(#${uid}-soft)`} />
-          <ellipse cx="315" cy="305" rx="240" ry="130" fill={`url(#${uid}-lit)`} />
-
-          {/* Center-bottom billowing cloud shelf cradling the dashboard base */}
-          <ellipse cx="560" cy="378" rx="290" ry="105" fill={`url(#${uid}-lit)`} />
-          <ellipse cx="775" cy="385" rx="300" ry="100" fill={`url(#${uid}-lit)`} />
-          <ellipse cx="1010" cy="370" rx="280" ry="115" fill={`url(#${uid}-soft)`} />
-
-          {/* Right lower cloud drift */}
-          <ellipse cx="1310" cy="275" rx="240" ry="145" fill={`url(#${uid}-lit)`} />
-          <ellipse cx="1410" cy="215" rx="180" ry="120" fill={`url(#${uid}-soft)`} />
+        <g className="ifl-cloud-bank ifl-cloud-bank-back">
+          <ellipse cx="110" cy="285" rx="280" ry="150" fill="url(#ifl-cumulus-lit)" />
+          <ellipse cx="290" cy="340" rx="250" ry="130" fill="url(#ifl-cumulus-soft)" />
+          <ellipse cx="560" cy="388" rx="310" ry="105" fill="url(#ifl-cumulus-lit)" />
+          <ellipse cx="830" cy="392" rx="320" ry="100" fill="url(#ifl-cumulus-soft)" />
+          <ellipse cx="1140" cy="370" rx="270" ry="118" fill="url(#ifl-cumulus-lit)" />
+          <ellipse cx="1355" cy="295" rx="240" ry="145" fill="url(#ifl-cumulus-lit)" />
         </g>
 
-        <g filter={`url(#${filterId})`} className="ifl-cloud-bank ifl-cloud-bank-front">
-          <ellipse cx="95" cy="335" rx="230" ry="115" fill={`url(#${uid}-lit)`} />
-          <ellipse cx="265" cy="368" rx="210" ry="96" fill={`url(#${uid}-lit)`} />
-          <ellipse cx="475" cy="402" rx="230" ry="78" fill={`url(#${uid}-soft)`} />
-          <ellipse cx="955" cy="404" rx="240" ry="78" fill={`url(#${uid}-soft)`} />
-          <ellipse cx="1220" cy="362" rx="230" ry="104" fill={`url(#${uid}-lit)`} />
-          <ellipse cx="1385" cy="338" rx="190" ry="112" fill={`url(#${uid}-lit)`} />
+        <g className="ifl-cloud-bank ifl-cloud-bank-front">
+          <ellipse cx="95" cy="355" rx="240" ry="115" fill="url(#ifl-cumulus-lit)" />
+          <ellipse cx="275" cy="384" rx="220" ry="92" fill="url(#ifl-cumulus-lit)" />
+          <ellipse cx="980" cy="404" rx="260" ry="80" fill="url(#ifl-cumulus-soft)" />
+          <ellipse cx="1275" cy="368" rx="230" ry="105" fill="url(#ifl-cumulus-lit)" />
+          <ellipse cx="1400" cy="346" rx="190" ry="110" fill="url(#ifl-cumulus-lit)" />
         </g>
 
-        <rect x="0" y="210" width="1440" height="210" fill={`url(#${uid}-fade)`} />
+        <rect x="0" y="210" width="1440" height="210" fill="url(#ifl-cumulus-fade)" />
       </svg>
     </div>
   );
