@@ -81,7 +81,9 @@ export const Story = forwardRef<HTMLElement, StoryProps>(function Story({ varian
               <br />
               together.
             </h3>
-            <p className="ifl-body">Connect multiple AI models through one unified API. Keep your own OpenAI, Gemini, and custom provider accounts (BYOK).</p>
+            <p className="ifl-body">
+              Connect multiple AI models through one unified API. Keep your own OpenAI, Gemini, and custom provider accounts (BYOK).
+            </p>
           </div>
         </div>
       </section>
@@ -112,14 +114,15 @@ export const Story = forwardRef<HTMLElement, StoryProps>(function Story({ varian
 
       {/* Section 04 — Intelligent Routing */}
       <section id="routing" className="ifl-sec ifl-sec-routing" aria-labelledby="routing-title">
+        <div className="ifl-rule-head">
+          <span className="ifl-rule is-dark" aria-hidden="true" />
+          <p className="ifl-sec-label is-dark">Section 04 —</p>
+          <h2 id="routing-title" className="ifl-serif ifl-sec-heading is-dark" tabIndex={-1}>
+            Intelligent Routing
+          </h2>
+        </div>
         <div className="ifl-routing-layout">
-          <div className="ifl-routing-bottom-head">
-            <span className="ifl-rule is-dark" aria-hidden="true" />
-            <p className="ifl-sec-label is-dark">Section 04 —</p>
-            <h2 id="routing-title" className="ifl-serif ifl-sec-heading is-dark" tabIndex={-1}>
-              Intelligent Routing
-            </h2>
-          </div>
+          <div className="ifl-stage-spacer" aria-hidden="true" />
           <div className="ifl-side-copy ifl-side-right is-dark">
             <h3 className="ifl-serif ifl-sub-display is-dark">
               Not just connected.{' '}

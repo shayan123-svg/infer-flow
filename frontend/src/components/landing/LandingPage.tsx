@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { InferFlowLogo } from '../InferFlowLogo';
 import { prefersReducedMotion, supportsWebGL } from './capabilities';
 import { chapters } from './content';
 import { Story } from './Story';
@@ -19,14 +20,22 @@ function focusHeading(index: number) {
 
 export function LandingPage() {
   const [mode, setMode] = useState<Mode>('static');
+  const [sceneReady, setSceneReady] = useState(false);
   const [active, setActive] = useState(0);
   const controller = useRef<ImmersiveController | null>(null);
   const scrollProgressRef = useRef(0);
-  const staticStory = useRef<HTMLElement>(null);
+  const storyRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    const decide = () => setMode(!prefersReducedMotion() && supportsWebGL() ? 'immersive' : 'static');
+    const media =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const decide = () => {
+      const next: Mode = !prefersReducedMotion() && supportsWebGL() ? 'immersive' : 'static';
+      setMode(next);
+      if (next === 'static') setSceneReady(false);
+    };
     decide();
     media?.addEventListener?.('change', decide);
     return () => media?.removeEventListener?.('change', decide);
@@ -34,23 +43,32 @@ export function LandingPage() {
 
   useEffect(() => {
     if (mode !== 'static') return;
+    let rafId = 0;
     const update = () => {
+      rafId = 0;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       scrollProgressRef.current = Math.min(1, Math.max(0, window.scrollY / maxScroll));
       const marker = window.innerHeight * 0.4;
       let current = 0;
       chapters.forEach((chapter, index) => {
-        const top = document.getElementById(chapter.id)?.getBoundingClientRect().top ?? Infinity;
-        if (top <= marker) current = index;
+        const el = document.getElementById(chapter.id);
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.height > 0 && rect.top <= marker) current = index;
       });
-      setActive(current);
+      setActive((prev) => (prev === current ? prev : current));
+    };
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(update);
     };
     update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
     };
   }, [mode]);
 
@@ -60,7 +78,9 @@ export function LandingPage() {
         controller.current.jumpTo(index);
       } else {
         const smooth = !prefersReducedMotion();
-        document.getElementById(chapters[index].id)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+        document
+          .getElementById(chapters[index].id)
+          ?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
       }
       focusHeading(index);
       setActive(index);
@@ -68,10 +88,22 @@ export function LandingPage() {
     [mode],
   );
 
-  const fallBack = useCallback(() => setMode('static'), []);
+  const fallBack = useCallback(() => {
+    setSceneReady(false);
+    setMode('static');
+  }, []);
+
+  const handleSceneReady = useCallback(() => {
+    setSceneReady(true);
+  }, []);
+
+  const headerSurface = active >= 3 ? 'light' : 'dark';
 
   return (
-    <div className={`ifl-root ifl-mode-${mode}`} data-active-chapter={chapters[active].id}>
+    <div
+      className={`ifl-root ifl-mode-${mode} ${sceneReady ? 'ifl-scene-ready' : 'ifl-scene-loading'}`}
+      data-active-chapter={chapters[active].id}
+    >
       <a
         className="ifl-skip"
         href="#story"
@@ -83,10 +115,10 @@ export function LandingPage() {
         Skip to story
       </a>
 
-      <header className="ifl-header">
+      <header className="ifl-header" data-surface={headerSurface}>
         <Link href="/" className="ifl-wordmark" aria-label="InferFlow home">
-          <span className="ifl-wordmark-mark" aria-hidden="true" />
-          InferFlow
+          <InferFlowLogo size={28} variant="badge" className="ifl-wordmark-svg" />
+          <span>InferFlow</span>
         </Link>
         <nav className="ifl-chapters" aria-label="Story chapters">
           <ol>
@@ -115,15 +147,21 @@ export function LandingPage() {
 
       {mode === 'immersive' ? (
         <ImmersiveLanding
+          storyRef={storyRef}
           controllerRef={controller}
           scrollProgressRef={scrollProgressRef}
+          sceneReady={sceneReady}
+          onReady={handleSceneReady}
           onActiveChange={setActive}
-          onJump={jump}
           onFailure={fallBack}
         />
-      ) : (
-        <Story ref={staticStory} variant="static" onJump={jump} />
-      )}
+      ) : null}
+
+      <Story
+        ref={storyRef}
+        variant={mode === 'immersive' && sceneReady ? 'immersive' : 'static'}
+        onJump={jump}
+      />
     </div>
   );
 }

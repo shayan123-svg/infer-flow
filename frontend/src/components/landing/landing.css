@@ -42,6 +42,9 @@
 .ifl-mode-immersive {
   background: var(--navy-deep);
 }
+.ifl-mode-immersive.ifl-scene-loading {
+  background: var(--page-gradient);
+}
 .ifl-mode-static {
   background: var(--page-gradient);
 }
@@ -51,7 +54,7 @@
 .ifl-mist-foreground {
   position: absolute;
   inset: auto 0 0;
-  height: clamp(250px, 44vh, 410px);
+  height: clamp(230px, 38vh, 360px);
   overflow: hidden;
   pointer-events: none;
 }
@@ -61,7 +64,16 @@
 .ifl-mist-foreground {
   z-index: 5;
 }
+.ifl-mist-glow {
+  position: absolute;
+  inset: 22% 0 0;
+  background:
+    radial-gradient(45% 80% at 14% 92%, rgba(255, 253, 249, 0.72) 0%, transparent 72%),
+    radial-gradient(48% 82% at 88% 94%, rgba(255, 253, 249, 0.68) 0%, transparent 74%),
+    linear-gradient(180deg, rgba(244, 237, 224, 0) 0%, rgba(244, 237, 224, 0.65) 100%);
+}
 .ifl-cloud-svg {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -118,31 +130,45 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 10px 6px 16px;
-  border: 1px solid rgba(244, 237, 224, 0.16);
+  padding: 6px 10px 6px 12px;
   border-radius: 999px;
-  background: rgba(13, 22, 40, 0.72);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: 0 10px 30px rgba(6, 10, 22, 0.22);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+.ifl-header[data-surface='dark'] {
+  border: 1px solid rgba(244, 237, 224, 0.16);
+  background: rgba(11, 18, 34, 0.74);
+  color: var(--cream-ink);
+  box-shadow: 0 12px 32px rgba(6, 10, 22, 0.28);
+}
+
+.ifl-header[data-surface='light'] {
+  border: 1px solid rgba(20, 33, 61, 0.14);
+  background: rgba(255, 250, 242, 0.84);
+  color: var(--ink-dark);
+  box-shadow: 0 12px 30px rgba(20, 33, 61, 0.1);
 }
 
 .ifl-wordmark {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: var(--cream-ink);
+  color: inherit;
   font-family: var(--serif);
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: -0.015em;
   text-decoration: none;
 }
-.ifl-wordmark-mark {
-  width: 13px;
-  height: 13px;
-  border-radius: 3px;
-  background: linear-gradient(135deg, var(--cream) 0 55%, var(--coral) 55% 100%);
-  transform: rotate(45deg);
+.ifl-wordmark-svg {
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(4, 8, 18, 0.24);
 }
 
 .ifl-chapters ol {
@@ -161,13 +187,20 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: rgba(244, 237, 224, 0.76);
+  color: inherit;
+  opacity: 0.74;
   font-size: 12.5px;
   cursor: pointer;
+  transition: opacity 0.2s ease, background-color 0.2s ease;
 }
 .ifl-dot:hover {
-  color: var(--cream-ink);
+  opacity: 1;
+}
+.ifl-header[data-surface='dark'] .ifl-dot:hover {
   background: rgba(244, 237, 224, 0.08);
+}
+.ifl-header[data-surface='light'] .ifl-dot:hover {
+  background: rgba(20, 33, 61, 0.06);
 }
 .ifl-dot-mark {
   width: 6.5px;
@@ -182,8 +215,14 @@
   opacity: 0.75;
 }
 .ifl-dot[aria-current='step'] {
-  color: var(--cream-ink);
-  background: rgba(244, 237, 224, 0.1);
+  opacity: 1;
+  font-weight: 600;
+}
+.ifl-header[data-surface='dark'] .ifl-dot[aria-current='step'] {
+  background: rgba(244, 237, 224, 0.12);
+}
+.ifl-header[data-surface='light'] .ifl-dot[aria-current='step'] {
+  background: rgba(20, 33, 61, 0.09);
 }
 .ifl-dot[aria-current='step'] .ifl-dot-mark {
   background: var(--coral);
@@ -197,16 +236,27 @@
   gap: 7px;
   min-height: 36px;
   padding: 5px 13px;
-  border: 1px solid rgba(244, 237, 224, 0.26);
   border-radius: 999px;
-  color: var(--cream-ink);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
-.ifl-status-link:hover {
+.ifl-header[data-surface='dark'] .ifl-status-link {
+  border: 1px solid rgba(244, 237, 224, 0.26);
+  color: var(--cream-ink);
+}
+.ifl-header[data-surface='dark'] .ifl-status-link:hover {
   background: rgba(244, 237, 224, 0.1);
+}
+.ifl-header[data-surface='light'] .ifl-status-link {
+  border: 1px solid var(--navy);
+  background: var(--navy);
+  color: var(--cream-ink);
+}
+.ifl-header[data-surface='light'] .ifl-status-link:hover {
+  background: #22355c;
 }
 .ifl-status-dot {
   width: 7px;
@@ -222,6 +272,11 @@
   z-index: 0;
   inset: 0;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.ifl-stage.is-ready {
+  opacity: 1;
 }
 .ifl-canvas {
   position: absolute !important;
@@ -247,12 +302,12 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: clamp(78px, 10vh, 108px) var(--gutter) clamp(44px, 6vh, 72px);
+  padding: clamp(84px, 10.5vh, 106px) var(--gutter) clamp(44px, 6vh, 68px);
 }
 
 .ifl-serif {
   font-family: var(--serif);
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: -0.025em;
   outline: none;
 }
@@ -433,13 +488,21 @@
   color: var(--ink-dark);
 }
 /* ---------- Section 03: Security ---------- */
+.ifl-sec-security {
+  justify-content: center;
+}
 .ifl-sec-security .ifl-side-copy {
-  text-shadow: 0 2px 18px rgba(11, 18, 34, 0.34);
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: rgba(13, 22, 40, 0.42);
+  border: 1px solid rgba(244, 237, 224, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 .ifl-micro-note {
   margin: 14px 0 0;
   font-size: 12.5px;
-  color: rgba(244, 237, 224, 0.84);
+  color: rgba(244, 237, 224, 0.9);
 }
 
 /* ---------- Section 04: Intelligent Routing ---------- */
@@ -449,21 +512,16 @@
 .ifl-routing-layout {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) minmax(260px, 0.78fr);
+  grid-template-columns: minmax(0, 1.32fr) minmax(260px, 0.68fr);
   align-items: center;
   gap: 24px;
-}
-.ifl-routing-bottom-head {
-  align-self: end;
-  max-width: 420px;
-  padding-bottom: 12px;
 }
 
 /* ---------- Section 05: One API + Dashboard ---------- */
 .ifl-sec-one-api {
   color: var(--ink-dark);
   justify-content: flex-start;
-  padding-top: clamp(86px, 10.2vh, 110px);
+  padding-top: clamp(78px, 9.2vh, 94px);
   padding-bottom: 22px;
   overflow: hidden;
 }
@@ -476,7 +534,7 @@
 }
 .ifl-one-api-title {
   margin: 0 0 6px;
-  font-size: clamp(34px, 4vw, 54px);
+  font-size: clamp(32px, 3.7vw, 48px);
   line-height: 1.02;
   color: var(--ink-dark);
 }
@@ -486,16 +544,16 @@
 .ifl-one-api-sub {
   margin: 0;
   font-size: 14.5px;
-  color: rgba(25, 34, 52, 0.76);
+  color: rgba(25, 34, 52, 0.78);
 }
 
 /* Open space where the 3D square Microchip + vertical coral laser float directly above the Dashboard center */
 .ifl-chip-clearance {
-  height: clamp(134px, 18.5vh, 174px);
+  height: clamp(110px, 14vh, 134px);
   pointer-events: none;
 }
 .ifl-story-static .ifl-chip-clearance {
-  height: 28px;
+  height: 24px;
 }
 
 .ifl-dash-row {

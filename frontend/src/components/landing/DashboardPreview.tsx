@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
+import { InferFlowLogo } from '../InferFlowLogo';
 import { integrationSnippet, metadataFields } from './content';
 
 type LinkProps = { href: string; className?: string; children: ReactNode };
@@ -22,7 +23,7 @@ export function DashboardPreview({ LinkComponent }: { LinkComponent: ComponentTy
       <div className="ifl-dash-body">
         <aside className="ifl-dash-nav" aria-label="Dashboard preview navigation">
           <div className="ifl-dash-brand">
-            <span className="ifl-dash-brand-mark" aria-hidden="true" />
+            <InferFlowLogo size={16} variant="badge" />
             <span>InferFlow</span>
           </div>
           <ul>

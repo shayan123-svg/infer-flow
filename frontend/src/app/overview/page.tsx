@@ -1,4 +1,5 @@
 import { HealthStatus } from '@/components/health-status';
+import { InferFlowLogo } from '@/components/InferFlowLogo';
 import Link from 'next/link';
 
 const futureSections = [
@@ -16,7 +17,7 @@ export default function Home() {
       <aside className="sidebar">
         <div className="sidebar-inner">
           <Link className="brand" href="/" aria-label="InferFlow product home">
-            <span className="brand-symbol" aria-hidden="true" />
+            <InferFlowLogo size={28} variant="badge" className="brand-logo" />
             <span>InferFlow</span>
           </Link>
           <p className="nav-caption">Workspace</p>

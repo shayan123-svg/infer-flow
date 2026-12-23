@@ -19,7 +19,7 @@ import { chamferedDisc, chamferedRing, createCoralChannel, lathe, setCoral, smoo
  * InferFlow Core: a machined LLM gateway.
  * Request enters the top intake lens -> drops through Auth, Policy and Router layers inside a
  * smoked-glass sleeve -> the rotary Router ring indexes to the chosen provider -> the request
- * exits through that egress port to the provider node.
+ * exits through that egress port to the provider node and feeds downstream into the pipeline.
  * ---------------------------------------------------------------------------------------- */
 
 const PLINTH_TOP = -1.26;
@@ -31,11 +31,11 @@ const RING_INNER = 0.24;
 const RING_OUTER = 0.74;
 
 const NODES = [
-  new Vector3(2.1, 0.95, -1.15),
-  new Vector3(2.45, -0.42, 0.42),
-  new Vector3(1.6, -1.55, 1.3),
-  new Vector3(-1.55, -1.35, 1.05),
-  new Vector3(-1.35, 1.0, -1.55),
+  new Vector3(1.88, 0.92, -1.05),
+  new Vector3(2.1, -0.38, 0.42),
+  new Vector3(1.48, -1.48, 1.18),
+  new Vector3(-1.45, -1.28, 0.98),
+  new Vector3(-1.28, 0.95, -1.35),
 ];
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -56,7 +56,7 @@ function buildGeometries() {
       [1.04, 0.46],
       [0, 0.46],
     ],
-    128,
+    96,
   );
   const cap = lathe(
     [
@@ -71,7 +71,7 @@ function buildGeometries() {
       [0.29, 0.29],
       [0, 0.29],
     ],
-    128,
+    96,
   );
   const sleeve = lathe(
     [
@@ -81,7 +81,7 @@ function buildGeometries() {
       [0.975, CAP_BASE - PLINTH_TOP],
       [0.975, 0],
     ],
-    128,
+    96,
   );
   const ring = chamferedRing(RING_INNER, RING_OUTER, 0.13, 0.024);
   const collar = chamferedRing(0.11, 0.18, 0.08, 0.015, 48);
@@ -90,18 +90,24 @@ function buildGeometries() {
   const lens = chamferedDisc(0.26, 0.05, 0.014, 64);
 
   const ingress = new CatmullRomCurve3([
-    new Vector3(-3.8, 2.85, -2.3),
-    new Vector3(-1.9, 2.75, -1.0),
-    new Vector3(-0.55, 2.2, -0.1),
+    new Vector3(-3.4, 2.65, -2.0),
+    new Vector3(-1.8, 2.6, -0.9),
+    new Vector3(-0.55, 2.15, -0.1),
     new Vector3(0, 1.8, 0),
     new Vector3(0, DROP_TOP, 0),
   ]);
   const egress = NODES.map((node) => {
     const dir = new Vector3(node.x, 0, node.z).normalize();
     const port = dir.clone().multiplyScalar(1.2).setY(DROP_BOTTOM);
-    const out = dir.clone().multiplyScalar(1.65).setY(DROP_BOTTOM - 0.06);
-    const approach = node.clone().lerp(out, 0.35).add(new Vector3(0, 0.18, 0));
-    return new CatmullRomCurve3([new Vector3(0, DROP_BOTTOM, 0), port, out, approach, node.clone().add(new Vector3(0, -0.07, 0))]);
+    const out = dir.clone().multiplyScalar(1.58).setY(DROP_BOTTOM - 0.05);
+    const approach = node.clone().lerp(out, 0.35).add(new Vector3(0, 0.16, 0));
+    return new CatmullRomCurve3([
+      new Vector3(0, DROP_BOTTOM, 0),
+      port,
+      out,
+      approach,
+      node.clone().add(new Vector3(0, -0.07, 0)),
+    ]);
   });
 
   return {
@@ -115,8 +121,8 @@ function buildGeometries() {
     lens,
     ingress,
     egress,
-    ingressTube: new TubeGeometry(ingress, 96, 0.0045, 6, false),
-    egressTubes: egress.map((c) => new TubeGeometry(c, 96, 0.0045, 6, false)),
+    ingressTube: new TubeGeometry(ingress, 84, 0.0055, 6, false),
+    egressTubes: egress.map((c) => new TubeGeometry(c, 84, 0.0055, 6, false)),
     egressDirs: NODES.map((n) => new Vector3(n.x, 0, n.z).normalize()),
   };
 }
@@ -158,9 +164,9 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
   // Per-part coral channels (driven every frame).
   const ch = useMemo(
     () => ({
-      rings: RING_Y.map(() => createCoralChannel(1.4)),
-      intake: createCoralChannel(1.6),
-      plinth: createCoralChannel(1.8),
+      rings: RING_Y.map(() => createCoralChannel(1.1)),
+      intake: createCoralChannel(1.3),
+      plinth: createCoralChannel(1.5),
       nodes: NODES.map(() => createCoralChannel(0.8)),
     }),
     [],
@@ -180,17 +186,17 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
   const ringRefs = useRef<(Group | null)[]>([]);
   const nodeRefs = useRef<(Group | null)[]>([]);
   const packet = useRef<Mesh>(null);
+  const packetAura = useRef<Mesh>(null);
   const trail = useRef<InstancedMesh>(null);
   const ticks = useRef<(InstancedMesh | null)[]>([]);
   const knurl = useRef<InstancedMesh>(null);
   const haloTicks = useRef<InstancedMesh>(null);
 
-  const st = useRef({ s: 0, visible: 0, route: 0, router: 0, r1: 0, r2: 0, intro: 0 });
+  const st = useRef({ s: 0, visible: 0, route: 0, router: 0, r1: 0, r2: 0, intro: 1 });
   const flash = useRef(NODES.map(() => 0));
   const scrollTl = useRef<gsap.core.Timeline | null>(null);
   const tmp = useMemo(() => ({ v: new Vector3(), dummy: new Object3D() }), []);
 
-  /* Instanced detail placement */
   const placeTick = useMemo(
     () => (d: Object3D, i: number) => {
       const a = (i / 60) * Math.PI * 2;
@@ -221,7 +227,7 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
     },
     [],
   );
-  useRadialInstances({ current: null }, 0, placeTick); // keeps hook order stable for lint
+  useRadialInstances({ current: null }, 0, placeTick);
   useRadialInstances(knurl, 144, placeKnurl);
   useRadialInstances(haloTicks, 120, placeHaloTick);
   useLayoutEffect(() => {
@@ -240,10 +246,9 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
     });
   }, [placeTick]);
 
-  /* GSAP choreography: intro settle + endless request cycle + scroll-scrubbed departure */
+  /* GSAP choreography: endless request cycle + scroll-scrubbed lift */
   useLayoutEffect(() => {
     const s = st.current;
-    const intro = gsap.to(s, { intro: 1, duration: 2.4, ease: 'expo.out', delay: 0.15 });
 
     let current: gsap.core.Timeline | null = null;
     const cycle = () => {
@@ -258,30 +263,29 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
           },
         })
         .set(s, { s: 0, visible: 1 })
-        .to(s, { s: 1, duration: 1.2, ease: 'power1.in' })
-        .to(s, { s: 2, duration: 1.1, ease: 'none' })
-        .to(s, { r1: s.r1 + Math.PI / 6, duration: 0.42, ease: 'power2.inOut' }, 1.42)
-        .to(s, { r2: s.r2 - Math.PI / 8, duration: 0.42, ease: 'power2.inOut' }, 1.8)
-        .to(s, { router: target, duration: 0.8, ease: 'power3.inOut' }, 1.25)
-        .to(s, { s: 3, duration: 1.15, ease: 'power2.out' }, 2.3)
+        .to(s, { s: 1, duration: 1.15, ease: 'power1.in' })
+        .to(s, { s: 2, duration: 1.05, ease: 'none' })
+        .to(s, { r1: s.r1 + Math.PI / 6, duration: 0.42, ease: 'power2.inOut' }, 1.38)
+        .to(s, { r2: s.r2 - Math.PI / 8, duration: 0.42, ease: 'power2.inOut' }, 1.75)
+        .to(s, { router: target, duration: 0.8, ease: 'power3.inOut' }, 1.2)
+        .to(s, { s: 3, duration: 1.1, ease: 'power2.out' }, 2.2)
         .call(() => {
           flash.current[route] = 1;
-        }, [], 3.42)
-        .set(s, { visible: 0 }, 3.45)
-        .to({}, { duration: 0.75 });
+        }, [], 3.28)
+        .set(s, { visible: 0 }, 3.32)
+        .to({}, { duration: 0.65 });
     };
-    const start = gsap.delayedCall(1.4, cycle);
+    const start = gsap.delayedCall(0.35, cycle);
 
     if (lift.current && haloTilt.current) {
       scrollTl.current = gsap
         .timeline({ paused: true })
-        .to(lift.current.position, { y: 1.25, ease: 'power1.in', duration: 1 }, 0)
-        .to(lift.current.rotation, { y: 0.5, ease: 'none', duration: 1 }, 0)
-        .to(haloTilt.current.rotation, { x: -Math.PI / 2 + 0.62, ease: 'power1.inOut', duration: 1 }, 0);
+        .to(lift.current.position, { y: 0.85, ease: 'power1.in', duration: 1 }, 0)
+        .to(lift.current.rotation, { y: 0.45, ease: 'none', duration: 1 }, 0)
+        .to(haloTilt.current.rotation, { x: -Math.PI / 2 + 0.56, ease: 'power1.inOut', duration: 1 }, 0);
     }
 
     return () => {
-      intro.kill();
       start.kill();
       current?.kill();
       scrollTl.current?.kill();
@@ -301,51 +305,45 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
     const compact = state.size.width < 820;
     const aspect = state.size.width / Math.max(1, state.size.height);
 
-    // Responsive placement + visibility culling so offscreen transmission passes are skipped.
     if (base.current) {
-      base.current.visible = clockRef.current < 1.45;
+      base.current.visible = clockRef.current < 1.38;
       if (!base.current.visible) return;
       if (compact) {
-        base.current.position.set(0, 1.62, 0);
-        base.current.scale.setScalar(0.7);
+        base.current.position.set(0, 1.56, 0);
+        base.current.scale.setScalar(0.66);
       } else {
-        base.current.position.set(Math.min(3.2, 3.12 * aspect * 0.54), -0.08, 0);
-        base.current.scale.setScalar(1);
+        base.current.position.set(Math.min(2.55, 2.48 * aspect * 0.54), -0.06, 0);
+        base.current.scale.setScalar(0.9);
       }
     }
 
     scrollTl.current?.progress(smooth(0.02, 0.95, clockRef.current));
 
-    // Intro: layers settle from an exploded stack, halos and nodes ease in.
-    const k = s.intro;
     ringRefs.current.forEach((ring, i) => {
       if (!ring) return;
-      ring.position.y = RING_Y[i] + (1 - k) * (i - 1) * -0.55;
+      ring.position.y = RING_Y[i];
       ring.rotation.y = i === 0 ? s.r1 : i === 1 ? s.r2 : s.router;
     });
     if (haloA.current) {
       haloA.current.rotation.z = time * 0.035;
-      haloA.current.scale.setScalar(0.9 + 0.1 * k);
     }
     if (haloB.current) {
       haloB.current.rotation.z = -time * 0.022;
-      haloB.current.scale.setScalar(0.88 + 0.12 * k);
     }
-    nodeRefs.current.forEach((node, i) => {
-      if (!node) return;
-      const nk = smooth(0.15 + i * 0.1, 0.65 + i * 0.1, k);
-      node.scale.setScalar(Math.max(0.001, nk));
-    });
 
-    // Request packet + streak trail.
     const visible = s.visible > 0.5;
-    if (packet.current) {
+    if (packet.current && packetAura.current) {
       packet.current.visible = visible;
-      if (visible) pathPoint(s.s, s.route, packet.current.position);
+      packetAura.current.visible = visible;
+      if (visible) {
+        pathPoint(s.s, s.route, packet.current.position);
+        packetAura.current.position.copy(packet.current.position);
+        packetAura.current.lookAt(state.camera.position);
+      }
     }
     if (trail.current) {
       for (let i = 0; i < 12; i += 1) {
-        const stage = s.s - (i + 1) * 0.022;
+        const stage = s.s - (i + 1) * 0.02;
         if (!visible || stage < 0) {
           tmp.dummy.scale.setScalar(0.0001);
         } else {
@@ -358,18 +356,17 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
       trail.current.instanceMatrix.needsUpdate = true;
     }
 
-    // Layers light up as the request passes through them.
     const py = visible && s.s > 1 && s.s < 2 ? DROP_TOP + (DROP_BOTTOM - DROP_TOP) * (s.s - 1) : 99;
     ch.rings.forEach((m, i) => {
-      const d = (py - RING_Y[i]) / 0.11;
-      setCoral(m, 0.9 + 7 * Math.exp(-d * d) + (i === 2 ? 0.6 : 0));
+      const d = (py - RING_Y[i]) / 0.12;
+      setCoral(m, 0.95 + 3.2 * Math.exp(-d * d) + (i === 2 ? 0.45 : 0));
     });
     const intakeHit = visible ? Math.exp(-(((s.s - 1) / 0.06) ** 2)) : 0;
-    setCoral(ch.intake, 1.3 + 6 * intakeHit);
+    setCoral(ch.intake, 1.1 + 3.0 * intakeHit);
     const plinthHit = visible ? Math.exp(-(((s.s - 2) / 0.08) ** 2)) : 0;
-    setCoral(ch.plinth, 1.5 + 4 * plinthHit);
+    setCoral(ch.plinth, 1.2 + 2.5 * plinthHit);
     flash.current.forEach((f, i) => {
-      setCoral(ch.nodes[i], 0.7 + 7 * f);
+      setCoral(ch.nodes[i], 0.8 + 3.2 * f);
       flash.current[i] = Math.max(0, f - delta * 1.4);
     });
   });
@@ -381,19 +378,19 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
       <group ref={lift}>
         {/* Soft contact shadow */}
         <mesh position={[0, -1.78, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mats.shadow} renderOrder={-1}>
-          <planeGeometry args={[4.8, 4.8]} />
+          <planeGeometry args={[4.6, 4.6]} />
         </mesh>
 
         {/* Plinth: lathe-machined graphite with groove + coral seam */}
         <mesh geometry={geo.plinth} material={mats.graphite} position={[0, -1.72, 0]} />
         <mesh position={[0, PLINTH_TOP + 0.002, 0]} rotation={[Math.PI / 2, 0, 0]} material={ch.plinth}>
-          <torusGeometry args={[1.045, 0.0055, 8, 160]} />
+          <torusGeometry args={[1.045, 0.0055, 8, 128]} />
         </mesh>
 
         {/* Egress ports on the plinth wall */}
         {geo.egressDirs.map((dir, i) => (
           <group key={i} position={[dir.x * 1.185, -1.47, dir.z * 1.185]} rotation={[0, Math.atan2(dir.x, dir.z), 0]}>
-            <mesh rotation={[0, 0, 0]} material={mats.titanium}>
+            <mesh material={mats.titanium}>
               <torusGeometry args={[0.045, 0.01, 10, 32]} />
             </mesh>
             <mesh rotation={[Math.PI / 2, 0, 0]} material={mats.recess}>
@@ -413,7 +410,7 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
           </mesh>
         ))}
 
-        {/* Glass spine with titanium collars */}
+        {/* Glass spine */}
         <mesh position={[0, (PLINTH_TOP + CAP_BASE) / 2, 0]} material={mats.clearGlass}>
           <cylinderGeometry args={[0.105, 0.105, CAP_BASE - PLINTH_TOP, 32]} />
         </mesh>
@@ -443,7 +440,7 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
             </mesh>
             {i === 2 ? (
               <mesh position={[RING_OUTER + 0.02, 0, 0]} material={mats.coralHot}>
-                <boxGeometry args={[0.05, 0.05, 0.11]} />
+                <boxGeometry args={[0.048, 0.048, 0.1]} />
               </mesh>
             ) : null}
           </group>
@@ -458,7 +455,7 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
           <boxGeometry args={[0.014, 0.12, 0.02]} />
         </instancedMesh>
         <mesh position={[0, CAP_BASE - 0.002, 0]} rotation={[Math.PI / 2, 0, 0]} material={mats.coralDim}>
-          <torusGeometry args={[0.99, 0.004, 8, 160]} />
+          <torusGeometry args={[0.99, 0.004, 8, 128]} />
         </mesh>
         {Array.from({ length: 8 }).map((_, i) => {
           const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
@@ -487,18 +484,18 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
         <group ref={haloTilt} position={[0, 0.05, 0]} rotation={[-Math.PI / 2 + 0.3, 0, 0.1]}>
           <group ref={haloA}>
             <mesh material={mats.haloGlass}>
-              <ringGeometry args={[1.47, 1.6, 160]} />
+              <ringGeometry args={[1.47, 1.6, 128]} />
             </mesh>
             <mesh material={mats.titanium}>
-              <torusGeometry args={[1.6, 0.0042, 8, 200]} />
+              <torusGeometry args={[1.6, 0.0042, 8, 160]} />
             </mesh>
             <mesh material={mats.titanium}>
-              <torusGeometry args={[1.47, 0.003, 8, 200]} />
+              <torusGeometry args={[1.47, 0.003, 8, 160]} />
             </mesh>
           </group>
           <group ref={haloB}>
             <mesh material={mats.titanium}>
-              <torusGeometry args={[1.86, 0.0048, 8, 220]} />
+              <torusGeometry args={[1.86, 0.0048, 8, 180]} />
             </mesh>
             <instancedMesh ref={haloTicks} args={[undefined, undefined, 120]} material={mats.titanium}>
               <boxGeometry args={[0.03, 0.005, 0.004]} />
@@ -536,12 +533,15 @@ export function InferFlowCore({ mats, clockRef }: { mats: Mats; clockRef: Mutabl
           </group>
         ))}
 
-        {/* Request packet */}
+        {/* Request packet + radial glow halo */}
         <mesh ref={packet} material={mats.coralHot} visible={false}>
-          <sphereGeometry args={[0.034, 20, 20]} />
+          <sphereGeometry args={[0.032, 16, 16]} />
+        </mesh>
+        <mesh ref={packetAura} material={mats.coralAura} visible={false}>
+          <planeGeometry args={[0.28, 0.28]} />
         </mesh>
         <instancedMesh ref={trail} args={[undefined, undefined, 12]} material={mats.coral} frustumCulled={false}>
-          <sphereGeometry args={[0.026, 12, 12]} />
+          <sphereGeometry args={[0.022, 10, 10]} />
         </instancedMesh>
       </group>
     </group>
