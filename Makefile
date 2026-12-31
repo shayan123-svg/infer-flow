@@ -12,7 +12,7 @@ BACKEND_DIR  := backend
 FRONTEND_DIR := frontend
 COMPOSE_FILE := docker-compose.yml
 
-.PHONY: help infra-up infra-down infra-logs backend frontend test lint typecheck check
+.PHONY: help infra-up infra-down infra-logs backend worker migrate frontend test lint typecheck check
 
 ## ---------------------------------------------------------------------------
 ## Help
@@ -49,6 +49,14 @@ infra-logs: ## Follow logs for local infrastructure containers
 backend: ## Run the FastAPI dev server (uv)
 	@test -d $(BACKEND_DIR) || { echo "error: $(BACKEND_DIR)/ not found (provided by the Phase 1 backend task)."; exit 1; }
 	cd $(BACKEND_DIR) && uv run uvicorn app.main:app --reload
+
+worker: ## Run the background worker process (uv)
+	@test -d $(BACKEND_DIR) || { echo "error: $(BACKEND_DIR)/ not found."; exit 1; }
+	cd $(BACKEND_DIR) && uv run python -m app.workers.main
+
+migrate: ## Apply database migrations via Alembic (uv)
+	@test -d $(BACKEND_DIR) || { echo "error: $(BACKEND_DIR)/ not found."; exit 1; }
+	cd $(BACKEND_DIR) && uv run alembic upgrade head
 
 frontend: ## Run the Next.js dev server (pnpm)
 	@test -d $(FRONTEND_DIR) || { echo "error: $(FRONTEND_DIR)/ not found (provided by the Phase 1 frontend task)."; exit 1; }
