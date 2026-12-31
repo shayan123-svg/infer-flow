@@ -135,6 +135,47 @@ jobs:
         working-directory: backend
         run: uv run pytest
 
+  rust-ci:
+    name: Rust (fmt, clippy, test, maturin)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Set up uv with Python 3.12
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: uv --directory backend sync --frozen
+
+      - name: Cargo fmt check
+        working-directory: rust/inferflow_engine
+        run: cargo fmt --check
+
+      - name: Cargo clippy
+        working-directory: rust/inferflow_engine
+        env:
+          PYO3_PYTHON: ${{ github.workspace }}/backend/.venv/bin/python
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Cargo test
+        working-directory: rust/inferflow_engine
+        env:
+          PYO3_PYTHON: ${{ github.workspace }}/backend/.venv/bin/python
+        run: cargo test
+
+      - name: Build and verify PyO3 extension via maturin
+        run: |
+          uv --directory backend run maturin develop --release --manifest-path ../rust/inferflow_engine/Cargo.toml
+          uv --directory backend run pytest -v tests/test_rust_engine.py
+
   frontend-ci:
     name: Frontend (Node 22 + pnpm)
     runs-on: ubuntu-latest

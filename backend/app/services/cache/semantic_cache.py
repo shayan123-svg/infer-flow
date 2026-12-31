@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import math
 import uuid
 from dataclasses import dataclass
@@ -12,33 +11,17 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import rust_engine
 from app.database.models import SemanticCacheEntry
 
 
 def compute_local_embedding(text: str, *, dim: int = 64) -> list[float]:
     """Deterministic L2-normalized local character n-gram hash embedding (no cloud calls).
 
-    Replaceable with a configured embedding model while keeping embedding_model versioned.
+    Delegates to the native PyO3 Rust extension when installed (falling back to the
+    identical pure-Python implementation otherwise).
     """
-    cleaned = " ".join(text.lower().split())
-    vector = [0.0] * dim
-    if not cleaned:
-        return vector
-
-    padded = f" {cleaned} "
-    grams: list[str] = [padded[i : i + 3] for i in range(max(1, len(padded) - 2))]
-    grams.extend(cleaned.split())
-    for gram in grams:
-        digest = hashlib.blake2b(gram.encode("utf-8"), digest_size=8).digest()
-        val = int.from_bytes(digest, "big")
-        idx = val % dim
-        sign = 1.0 if ((val >> 1) & 1) == 0 else -1.0
-        vector[idx] += sign
-
-    norm = math.sqrt(sum(v * v for v in vector))
-    if norm <= 1e-12:
-        return vector
-    return [round(v / norm, 8) for v in vector]
+    return rust_engine.compute_local_embedding(text, dim=dim)
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:

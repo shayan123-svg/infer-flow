@@ -1,21 +1,22 @@
 """Canonical request normalization and exact cache fingerprinting.
 
-This pure-Python reference module defines the contract for a future Phase 7
-Rust PyO3/maturin native extension (`inferflow_rust_engine`).
+Delegates hot-path Unicode NFC normalization and canonical SHA-256 hashing to the
+native PyO3 Rust extension (`inferflow_rust_engine`) when installed, falling back
+to the identical pure-Python reference otherwise.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
-import unicodedata
 import uuid
 from typing import Any
+
+from app import rust_engine
 
 
 def normalize_text(text: str) -> str:
     """Apply deterministic Unicode NFC normalization without stripping meaningful whitespace."""
-    return unicodedata.normalize("NFC", text)
+    return rust_engine.normalize_text(text)
 
 
 def canonicalize_value(value: Any) -> Any:
@@ -54,17 +55,17 @@ def build_exact_cache_fingerprint(
         "model_id": model_id,
         "prompt_version": prompt_version,
         "policy_version": policy_version,
-        "messages": canonicalize_value(messages),
+        "messages": messages,
         "temperature": temperature,
         "top_p": top_p,
         "max_tokens": max_tokens,
         "seed": seed,
-        "stop": canonicalize_value(stop),
-        "response_format": canonicalize_value(response_format),
-        "tools": canonicalize_value(tools),
+        "stop": stop,
+        "response_format": response_format,
+        "tools": tools,
     }
-    serialized = json.dumps(material, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    raw_json = json.dumps(material, separators=(",", ":"), ensure_ascii=False)
+    return rust_engine.sha256_canonical_json(raw_json)
 
 
 def build_redis_cache_key(
@@ -74,4 +75,8 @@ def build_redis_cache_key(
     fingerprint: str,
 ) -> str:
     """Construct a tenant-namespaced Redis key preventing cross-tenant collisions."""
-    return f"cache:exact:{organization_id}:{namespace_version}:{fingerprint}"
+    return rust_engine.build_redis_cache_key(
+        str(organization_id),
+        namespace_version,
+        fingerprint,
+    )

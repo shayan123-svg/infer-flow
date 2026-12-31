@@ -12,7 +12,7 @@ BACKEND_DIR  := backend
 FRONTEND_DIR := frontend
 COMPOSE_FILE := docker-compose.yml
 
-.PHONY: help infra-up infra-down infra-logs backend worker migrate frontend test lint typecheck check
+.PHONY: help infra-up infra-down infra-logs backend worker migrate rust-build rust-test rust-bench frontend test lint typecheck check
 
 ## ---------------------------------------------------------------------------
 ## Help
@@ -57,6 +57,16 @@ worker: ## Run the background worker process (uv)
 migrate: ## Apply database migrations via Alembic (uv)
 	@test -d $(BACKEND_DIR) || { echo "error: $(BACKEND_DIR)/ not found."; exit 1; }
 	cd $(BACKEND_DIR) && uv run alembic upgrade head
+
+rust-build: ## Build and install the PyO3 Rust native extension into backend/.venv
+	cd $(BACKEND_DIR) && uv run maturin develop --release --manifest-path ../rust/inferflow_engine/Cargo.toml
+
+rust-test: ## Run Rust fmt, clippy, unit tests, and cross-language parity tests
+	cd rust/inferflow_engine && PYO3_PYTHON="$(CURDIR)/backend/.venv/bin/python" cargo fmt --check && PYO3_PYTHON="$(CURDIR)/backend/.venv/bin/python" cargo clippy --all-targets -- -D warnings && PYO3_PYTHON="$(CURDIR)/backend/.venv/bin/python" cargo test
+	cd $(BACKEND_DIR) && uv run pytest -v tests/test_rust_engine.py
+
+rust-bench: ## Benchmark pure-Python reference vs PyO3 Rust native extension
+	cd $(BACKEND_DIR) && PYTHONPATH=. uv run python scripts/benchmark_rust_engine.py
 
 frontend: ## Run the Next.js dev server (pnpm)
 	@test -d $(FRONTEND_DIR) || { echo "error: $(FRONTEND_DIR)/ not found (provided by the Phase 1 frontend task)."; exit 1; }

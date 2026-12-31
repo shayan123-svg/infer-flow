@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.8,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "inferflow-rust-engine"
+version = "0.1.0"
+description = "Native Rust acceleration module for InferFlow hot paths"
+requires-python = ">=3.12"
+
+[tool.maturin]
+module-name = "inferflow_rust_engine"
+features = ["extension-module"]
+bindings = "pyo3"
