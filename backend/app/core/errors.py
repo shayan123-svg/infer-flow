@@ -41,20 +41,42 @@ def resolve_request_id(request: Request | None = None) -> str:
     return ""
 
 
+class InferFlowError(Exception):
+    """Domain exception rendered into the normalized InferFlow JSON error envelope."""
+
+    def __init__(
+        self,
+        *,
+        status_code: int,
+        code: str,
+        message: str,
+        retryable: bool | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+        self.retryable = retryable
+        self.headers = headers
+
+
 def build_error_payload(
     *,
     code: str,
     message: str,
     request_id: str,
+    retryable: bool | None = None,
 ) -> dict[str, Any]:
     """Build the normalized error envelope without leaking sensitive data."""
-    return {
-        "error": {
-            "code": code,
-            "message": redact_text(message),
-            "request_id": request_id,
-        }
+    error: dict[str, Any] = {
+        "code": code,
+        "message": redact_text(message),
+        "request_id": request_id,
     }
+    if retryable is not None:
+        error["retryable"] = retryable
+    return {"error": error}
 
 
 def build_error_response(
@@ -63,6 +85,7 @@ def build_error_response(
     code: str,
     message: str,
     request_id: str,
+    retryable: bool | None = None,
     headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     """Create a JSONResponse with normalized error schema and X-Request-ID header."""
@@ -71,13 +94,33 @@ def build_error_response(
         merged_headers.setdefault(REQUEST_ID_HEADER, request_id)
     return JSONResponse(
         status_code=status_code,
-        content=build_error_payload(code=code, message=message, request_id=request_id),
+        content=build_error_payload(
+            code=code,
+            message=message,
+            request_id=request_id,
+            retryable=retryable,
+        ),
         headers=merged_headers,
     )
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """Register normalized JSON handlers for HTTP, validation, and unhandled errors."""
+    """Register normalized JSON handlers for domain, HTTP, validation, and unhandled errors."""
+
+    @app.exception_handler(InferFlowError)
+    async def inferflow_exception_handler(
+        request: Request,
+        exc: InferFlowError,
+    ) -> JSONResponse:
+        request_id = resolve_request_id(request)
+        return build_error_response(
+            status_code=exc.status_code,
+            code=exc.code,
+            message=exc.message,
+            request_id=request_id,
+            retryable=exc.retryable,
+            headers=exc.headers,
+        )
 
     @app.exception_handler(StarletteHTTPException)
     async def http_exception_handler(

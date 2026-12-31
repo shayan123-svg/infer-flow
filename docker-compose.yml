@@ -102,6 +102,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000,http://127.0.0.1:3000}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
+      PROVIDER_ENCRYPTION_KEY: ${PROVIDER_ENCRYPTION_KEY:-}
+      PROVIDER_ENCRYPTION_KEY_VERSION: ${PROVIDER_ENCRYPTION_KEY_VERSION:-v1}
       # In-container service names; do not reuse the host-oriented URLs from .env here.
       DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-inferflow}:${POSTGRES_PASSWORD:-inferflow_local_dev_password}@postgres:5432/${POSTGRES_DB:-inferflow}"
       REDIS_URL: "redis://:${REDIS_PASSWORD:-inferflow_local_dev_redis_password}@redis:6379/0"
@@ -122,6 +125,37 @@ services:
     mem_limit: 512m
     cpus: 1.0
     pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - inferflow_local
+
+  worker:
+    image: inferflow-backend:local
+    profiles: ["worker", "full"]
+    command: ["python", "-m", "app.workers.main"]
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-}
+      PROVIDER_ENCRYPTION_KEY: ${PROVIDER_ENCRYPTION_KEY:-}
+      PROVIDER_ENCRYPTION_KEY_VERSION: ${PROVIDER_ENCRYPTION_KEY_VERSION:-v1}
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-inferflow}:${POSTGRES_PASSWORD:-inferflow_local_dev_password}@postgres:5432/${POSTGRES_DB:-inferflow}"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:-inferflow_local_dev_redis_password}@redis:6379/0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
     security_opt:
       - no-new-privileges:true
     logging:
