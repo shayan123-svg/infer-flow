@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import { LandingPage } from '@/components/landing/LandingPage';
+import { LandingPage } from '@/components/marketing/LandingPage';
 
 export const metadata: Metadata = {
-  title: 'InferFlow | Managed LLM gateway',
-  description:
-    'InferFlow is a managed, OpenAI-compatible LLM gateway: bring your own provider keys, route by policy, and observe usage from metadata only.',
+  title: 'InferFlow | Self-hosted LLM gateway',
+  description: 'Connect your model providers to one self-hosted gateway with policy routing, opt-in caching and usage tracking. Bring your own keys.',
 };
 
 export default function Home() {
