@@ -1,0 +1,16 @@
+.stage { position: fixed; top: 64px; right: 0; width: 52vw; height: calc(100vh - 64px); z-index: 1; pointer-events: none; }
+.htmlLabel { white-space: nowrap; font: 500 13px / 1 var(--if-font-sans); color: var(--cream-100); text-shadow: 0 1px 6px var(--navy-950); }
+.diagram { width: 100%; max-width: 440px; justify-self: center; }
+.shell { fill: rgba(58, 77, 117, 0.22); stroke: var(--navy-700); }
+.boundary { fill: rgba(255, 107, 91, 0.08); stroke: var(--coral-500); stroke-width: 2; stroke-dasharray: 8 5; }
+.path, .pathOn, .pathHit { fill: none; stroke: rgba(244, 237, 224, 0.22); stroke-width: 1.5; }
+.pathOn, .pathHit { stroke: var(--coral-500); stroke-width: 2.5; stroke-dasharray: 4 8; stroke-linecap: round; }
+.node { fill: var(--navy-700); stroke: var(--border-strong); }
+.nodeOn { fill: var(--coral-500); stroke: var(--coral-500); }
+.nodeOff { fill: var(--navy-950); stroke: var(--border-strong); stroke-dasharray: 3 3; }
+.label, .labelStart { fill: var(--cream-100); font: 500 12px var(--if-font-sans); text-anchor: middle; }
+.labelStart { text-anchor: start; }
+@media (prefers-reduced-motion: no-preference) {
+  .pathOn, .pathHit { animation: travel 1.2s linear infinite; }
+}
+@keyframes travel { to { stroke-dashoffset: -24; } }

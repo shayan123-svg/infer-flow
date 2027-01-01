@@ -3,6 +3,7 @@ import '@fontsource/instrument-serif/400-italic.css';
 import 'geist/css/mono.css';
 import 'geist/css/sans.css';
 import type { Metadata } from 'next';
+import '@/styles/tokens.css';
 import './globals.css';
 
 export const metadata: Metadata = {

@@ -1,0 +1,60 @@
+/* InferFlow design tokens. See docs/frontend/DESIGN_SYSTEM.md. */
+:root {
+  --navy-950: #0b1222;
+  --navy-900: #14213d;
+  --navy-700: #233356;
+  --cream-100: #f4ede0;
+  --cream-50: #fffaf2;
+  --coral-500: #ff6b5b;
+  --coral-700: #a8362c;
+  --grey-600: #465370;
+  --grey-300: #a9b2c6;
+  --border: rgba(20, 33, 61, 0.16);
+  --border-strong: #6e829e;
+
+  --success-ink: #0f5d42;
+  --success-bg: #e4f4ec;
+  --warning-ink: #7d4c00;
+  --warning-bg: #fff1d4;
+  --danger-ink: #9c232d;
+  --danger-bg: #ffe9eb;
+
+  --if-font-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  --if-font-sans: var(--font-geist-sans, system-ui), sans-serif;
+  --if-font-mono: var(--font-geist-mono, ui-monospace), monospace;
+
+  --text-caption: 13px;
+  --text-body: 14px;
+  --text-title: 16px;
+  --text-page: 24px;
+  --text-heading: clamp(30px, 4vw, 48px);
+  --text-display: clamp(40px, 6vw, 72px);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-pill: 999px;
+  --shadow-overlay: 0 16px 48px rgba(11, 18, 34, 0.24);
+
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-story: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-story: 0ms;
+  }
+}
